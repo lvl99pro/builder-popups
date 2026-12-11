@@ -26,13 +26,20 @@ docker exec "$cid" rm -f /var/www/html/popups-fixtures.php
 tests/e2e/run.sh
 ```
 
-## Form Bridge end to end (WordPress)
+## Form Bridge end to end (WordPress and Joomla)
 
-`tests/e2e/run.sh form-bridge` sends a real bridged form (Contact Form 7 behind it) and checks
-that the popup listening for `bfforms:sent` opens. Needs the Forms plugin active, its test page
-`bridge-test` (fixtures.php copies that signed form node into `popups-e2e-form-bridge`; skipped
-when absent) and the Forms e2e mail sink, so no mail leaves the sandbox. One send per run: the
-Forms rate limit applies. Result 2026-12-11: 7/7, the mail reached the sink.
+`tests/e2e/run.sh form-bridge` sends a real bridged form and checks that the popup listening for
+`bfforms:sent` opens. Needs the Forms plugin active and its own test page, whose signed form node
+the fixtures copy into `popups-e2e-form-bridge` (skipped when absent):
+
+- WordPress: page `bridge-test` (Contact Form 7), plus the Forms e2e mail sink so no mail leaves
+  the sandbox.
+- Joomla: article `bridge-cf-test` (Convert Forms); the container's `sendmail_path` already writes
+  mail to `/tmp/joomla-mail.eml`. Run with `POPUPS_E2E_BASE=http://localhost:8090
+  POPUPS_E2E_URLS=/tmp/popups-joomla-urls.json`.
+
+One send per run: the Forms rate limit applies. Result 2026-12-11: 7/7 on both; the mail reached
+the sink (WordPress) and the file (Joomla, Convert Forms' notification with the sent message).
 
 ## Country rule on real Cloudflare (manual, 2026-12-11)
 

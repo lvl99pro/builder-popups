@@ -158,6 +158,37 @@ foreach ($scenarios as $slug => $elements) {
 
 $upsert('popups-site-wide', 'Site-wide popups', $siteWide, 0);
 
+// Optional, Form Bridge end to end (tests/e2e/run.sh form-bridge): copies the real bridged form
+// from the Forms plugin's own test article (`bridge-cf-test`, a Convert Forms binding signed by the
+// Forms plugin) next to a popup opened by its `bfforms:sent` event. Skipped when that article is
+// not there; removed by `cleanup` either way.
+$findForm = static function (mixed $node) use (&$findForm): ?array {
+    if (!is_array($node)) {
+        return null;
+    }
+    if (($node['type'] ?? null) === 'bfforms_form') {
+        return $node;
+    }
+    foreach ($node['children'] ?? [] as $child) {
+        if ($found = $findForm($child)) {
+            return $found;
+        }
+    }
+
+    return null;
+};
+$bridgeRow = $db->query("SELECT `fulltext` FROM {$p}content WHERE alias = 'bridge-cf-test' AND state = 1 ORDER BY id LIMIT 1")->fetch_row();
+$bridgeForm = $bridgeRow && preg_match('/<!--\s*(\{.*\})\s*-->/s', (string) $bridgeRow[0], $m) ? $findForm(json_decode($m[1], true)) : null;
+
+if ($bridgeForm !== null || $mode === 'cleanup') {
+    $upsert('popups-e2e-form-bridge', 'Popups e2e Form Bridge (real)', $layout([
+        $host,
+        ...($bridgeForm !== null ? [$bridgeForm] : []),
+        $popup(['title' => 'Form sent', 'trigger' => 'event', 'event' => 'bfforms:sent', 'selector' => '[data-bfforms-key]'] + $always, [$headline('E2E-FORM-SENT')]),
+    ]), 1);
+    $urls['formBridge'] = '/index.php/component/content/article/popups-e2e-form-bridge?catid=2';
+}
+
 // Menu item rules (Joomla only): a menu of its own ("popups-e2e", shown by no module, so the shared
 // sandbox's navigation never changes) with one item for the "menu" article. Nested set: the item
 // is added as the root's last child (lft/rgt shifted by 2) and removed the same way.

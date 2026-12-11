@@ -11,7 +11,7 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 
 | Works | Not yet |
 |---|---|
-| **Popup** element: nested builder layout; tabs Content / Settings / Rules / Advanced | Form Bridge on Joomla (its Joomla side is untested in the Forms plugin itself) |
+| **Popup** element: nested builder layout; tabs Content / Settings / Rules / Advanced | |
 | Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | Joomla static export: not tested |
 | Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`, Form Bridge `bfforms:sent`) | WP Rocket (commercial): not tested; the free plugins that rewrite HTML/JS are, see below |
 | Frequency: every view, once per session, every N days, stop after `[data-popups-convert]` | |
@@ -31,7 +31,7 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 | **Plugins that rewrite HTML/JS** (2026-12-11, 73/73 each): Autoptimize 3.1.17 (HTML/JS/CSS minify + aggregate, inline JS deferred), LiteSpeed Cache 7.9.4 (JS/CSS combine + "delay JS"), W3 Total Cache 2.11.1 (disk page cache served by Apache + minify) | |
 | **Translations** (0.2): builder labels, site and admin strings in Brazilian Portuguese; one JSON file per locale in `modules/popups/languages/`, the same format as YOOtheme's | |
 | **Uninstall** (0.2): the Site-wide popups page / article goes to the trash (recoverable), the WordPress option is deleted | |
-| **Form Bridge** end to end (2026-12-11): a real bridged CF7 form sends, `bfforms:sent` opens the popup (`tests/e2e/run.sh form-bridge`, 7/7) | |
+| **Form Bridge** end to end (2026-12-11): a real bridged form sends, `bfforms:sent` opens the popup (`tests/e2e/run.sh form-bridge`, 7/7): Contact Form 7 on WordPress, Convert Forms 5.2.7 on Joomla | |
 | **Joomla 6.2** (M4): the same e2e checks pass (75/75 with M5 and menu items, 2026-12-11), also with the core page cache (`plg_system_cache`) on; admin page → customizer opens the builder on the site-wide article | |
 
 ## Before pushing

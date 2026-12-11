@@ -21,6 +21,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 - With plugins that rewrite HTML and JavaScript: Autoptimize 3.1.17, LiteSpeed Cache 7.9.4
   (including "delay JS") and W3 Total Cache 2.11.1, all e2e checks passing with each.
+- Form Bridge on Joomla: a real Convert Forms form sent through the Forms plugin opens the popup
+  listening for `bfforms:sent`.
 
 ## [0.1.0] - 2026-12-11
 
