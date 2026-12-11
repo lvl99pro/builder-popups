@@ -195,5 +195,6 @@ it('applies Joomla menu item rules, and ignores them without menu items', functi
         ->and($s->renderableAt('/', 0, false, [], 205))->toBeFalse()
         ->and($s->renderableAt('/', 0, false, [], 0))->toBeFalse()
         ->and($s->renderableAt('/', 0, false, [], null))->toBeTrue()
-        ->and(PopupSettings::fromProps(['menu_hide' => '7'])->renderableAt('/', 0, false, [], 0))->toBeTrue();
+        ->and(PopupSettings::fromProps(['menu_hide' => '7'])->renderableAt('/', 0, false, [], 0))->toBeTrue()
+        ->and(PopupSettings::fromProps(['menu_show' => ['101', 205, '', 'x', ['nested']]])->menuShow)->toBe([101, 205]);
 });

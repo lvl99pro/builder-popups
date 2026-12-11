@@ -11,6 +11,19 @@ use Popups\SiteTimezone;
 use Popups\UrlRules;
 use Popups\Visitor;
 
+// Joomla menu item pickers: multi-selects fed by the customizer's own menu data (the same helpers
+// YOOtheme's Menu element uses), every menu's items as "Menu › Item". Joomla only: the helpers do
+// not exist on WordPress, so the fields are left out there.
+$isJoomla = class_exists(\Joomla\CMS\Factory::class);
+$menuItems = [
+    'type' => 'select',
+    'default' => [],
+    'options' => [[
+        'evaluate' => "yootheme.customizer.menu.menusSelect().flatMap((menu) => yootheme.customizer.menu.itemsSelect(menu.value).map((item) => ({ value: item.value, text: menu.text + ' › ' + item.text })))",
+    ]],
+    'attrs' => ['multiple' => true, 'class' => 'uk-height-small'],
+];
+
 // Same container flags as the core Sublayout element (`fragment`): the popup's content is a
 // nested builder layout (rows, columns, any element).
 return [
@@ -205,16 +218,16 @@ return [
             'type' => 'datetime',
             'description' => 'Optional. The popup stops opening after this date.',
         ],
-        'menu_show' => [
-            'label' => 'Show on menu items (Joomla)',
-            'attrs' => ['placeholder' => '101, 205'],
-            'description' => 'Optional, Joomla only. Menu item IDs (Menus → Items, ID column), comma-separated. Ignored on WordPress.',
-        ],
-        'menu_hide' => [
-            'label' => 'Hide on menu items (Joomla)',
-            'attrs' => ['placeholder' => '310'],
-            'description' => 'Optional, Joomla only. Wins over "Show on menu items".',
-        ],
+        ...($isJoomla ? [
+            'menu_show' => [
+                'label' => 'Show on menu items',
+                'description' => 'Optional. Only on pages of these menu items. Ctrl/Cmd-click to pick several.',
+            ] + $menuItems,
+            'menu_hide' => [
+                'label' => 'Hide on menu items',
+                'description' => 'Optional. Wins over "Show on menu items".',
+            ] + $menuItems,
+        ] : []),
         'audience' => [
             'label' => 'Visitors',
             'type' => 'select',
@@ -282,7 +295,7 @@ return [
                 ],
                 [
                     'title' => 'Rules',
-                    'fields' => ['show_on', 'hide_on', 'menu_show', 'menu_hide', 'audience', 'roles', 'device_desktop', 'device_tablet', 'device_mobile', 'countries_show', 'countries_hide', 'start', 'end'],
+                    'fields' => ['show_on', 'hide_on', ...($isJoomla ? ['menu_show', 'menu_hide'] : []), 'audience', 'roles', 'device_desktop', 'device_tablet', 'device_mobile', 'countries_show', 'countries_hide', 'start', 'end'],
                 ],
                 [
                     'title' => 'Advanced',

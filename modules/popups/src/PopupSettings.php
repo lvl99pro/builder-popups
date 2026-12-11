@@ -249,13 +249,15 @@ final class PopupSettings
     }
 
     /**
-     * "101, 205" → [101, 205]: positive integers separated by commas, spaces or new lines.
+     * Menu item ids: the picker's list (["101", "205"]) or typed text ("101, 205") → [101, 205].
      *
      * @return list<int>
      */
     private static function ids(mixed $value): array
     {
-        $parts = preg_split('/[\s,;]+/', self::text($value), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $parts = is_array($value)
+            ? array_map(self::text(...), $value)
+            : (preg_split('/[\s,;]+/', self::text($value), -1, PREG_SPLIT_NO_EMPTY) ?: []);
         $ids = array_map('intval', array_filter($parts, static fn(string $part): bool => ctype_digit($part)));
 
         return array_values(array_unique(array_filter($ids, static fn(int $id): bool => $id > 0)));

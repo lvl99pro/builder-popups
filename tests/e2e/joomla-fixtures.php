@@ -192,8 +192,8 @@ if ($mode !== 'cleanup') {
     $itemId = (int) $db->insert_id;
 
     $menuLayout = $layout([$host,
-        $popup(['title' => 'Menu only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'menu-only', 'menu_show' => (string) $itemId], [$headline('E2E-MENU-ONLY')]),
-        $popup(['title' => 'Menu hidden', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'menu-hidden', 'menu_hide' => (string) $itemId], [$headline('E2E-MENU-HIDDEN')]),
+        $popup(['title' => 'Menu only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'menu-only', 'menu_show' => [(string) $itemId]], [$headline('E2E-MENU-ONLY')]),
+        $popup(['title' => 'Menu hidden', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'menu-hidden', 'menu_hide' => [(string) $itemId]], [$headline('E2E-MENU-HIDDEN')]),
     ]);
     // Joomla redirects an article to its menu item, so the "elsewhere" case uses a second article.
     $set = $db->prepare("UPDATE {$p}content SET `fulltext` = ? WHERE alias IN ('popups-e2e-menu', 'popups-e2e-menu-other')");
