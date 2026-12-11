@@ -198,6 +198,12 @@ $findForm = static function (mixed $node) use (&$findForm): ?array {
 $bridgeRow = $db->query("SELECT `fulltext` FROM {$p}content WHERE alias = 'bridge-cf-test' AND state = 1 ORDER BY id LIMIT 1")->fetch_row();
 $bridgeForm = $bridgeRow && preg_match('/<!--\s*(\{.*\})\s*-->/s', (string) $bridgeRow[0], $m) ? $findForm(json_decode($m[1], true)) : null;
 
+if ($bridgeForm === null) {
+    // Source gone: do not leave a stale copy behind.
+    $staleAlias = 'popups-e2e-form-bridge';
+    $delete->bind_param('s', $staleAlias);
+    $delete->execute();
+}
 if ($bridgeForm !== null || $mode === 'cleanup') {
     $upsert('popups-e2e-form-bridge', 'Popups e2e Form Bridge (real)', $layout([
         $host,

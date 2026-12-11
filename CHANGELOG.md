@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-11
 
 ### Added
 
@@ -28,6 +28,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 - **Uninstall** moves the Site-wide popups page (WordPress) or article (Joomla) to the trash, where
   it can still be restored, and deletes the WordPress option that points to it.
 - The Rules tab's "Start" and "End" are now "Start date" and "End date".
+
+Tested with YOOtheme Pro 5.0.56 on WordPress 7.1 and Joomla 6.2, PHP 8.4.
 
 ### Tested
 
@@ -76,5 +78,5 @@ First release, for WordPress and Joomla.
 
 Tested with YOOtheme Pro 5.0.56 on WordPress 7.1 and Joomla 6.2, PHP 8.4.
 
-[Unreleased]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/compare/v0.1.0...main
+[0.2.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.2.0
 [0.1.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.1.0

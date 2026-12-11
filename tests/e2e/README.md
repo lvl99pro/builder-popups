@@ -41,6 +41,12 @@ the fixtures copy into `popups-e2e-form-bridge` (skipped when absent):
 One send per run: the Forms rate limit applies. Result 2026-12-11: 7/7 on both; the mail reached
 the sink (WordPress) and the file (Joomla, Convert Forms' notification with the sent message).
 
+The Forms plugin's own sandbox fixtures may be gone (its session cleans up). For the 0.2.0 release
+they were restored only for the run and removed after: on WordPress the Forms mail sink as
+`mu-plugins/popups-e2e-mail-sink.php`; on Joomla Convert Forms 5.2.7, a Forms build, a form made from
+the Forms fixture `tests/Unit/fixtures/convertforms-5.2.7-all-types.json` and a `bridge-cf-test`
+article. Result with the 0.2.0 zips: 7/7 on both.
+
 ## Country rule on real Cloudflare (manual, 2026-12-11)
 
 The e2e mocks `/cdn-cgi/trace`. Once, live: a Cloudflare quick tunnel (`cloudflared tunnel --url`,
