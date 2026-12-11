@@ -1,20 +1,23 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <extension type="plugin" group="system" method="upgrade">
-    <name>System - Builder Popups for YOOtheme Pro</name>
+    <name>PLG_SYSTEM_POPUPS</name>
     <version>{{VERSION}}</version>
-    <description>Popups whose content is a YOOtheme Pro builder layout, shown in a native dialog with triggers and frequency caps.</description>
+    <description>PLG_SYSTEM_POPUPS_XML_DESCRIPTION</description>
     <creationDate>{{DATE}}</creationDate>
     <license>MIT</license>
+    <scriptfile>script.php</scriptfile>
     <files>
         <filename plugin="popups">popups.php</filename>
+        <filename>script.php</filename>
         <folder>modules</folder>
         <folder>vendor</folder>
+        <folder>language</folder>
     </files>
     <config>
         <fields name="params">
             <fieldset name="basic">
-                <field name="site_popups" type="note" label="Site-wide popups"
-                    description="&lt;a class=&quot;btn btn-primary&quot; href=&quot;index.php?option=com_ajax&amp;amp;group=system&amp;amp;plugin=popups&amp;amp;format=html&quot;&gt;Manage site-wide popups&lt;/a&gt;" />
+                <field name="site_popups" type="note" label="PLG_SYSTEM_POPUPS_SITE_POPUPS_LABEL"
+                    description="PLG_SYSTEM_POPUPS_SITE_POPUPS_DESC" />
             </fieldset>
         </fields>
     </config>

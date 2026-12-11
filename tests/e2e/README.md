@@ -54,6 +54,7 @@ jc=$(docker compose -p yootheme-lab -f $SANDBOX/docker-compose.yml ps -q joomla)
 docker cp dist/popups-joomla-0.1.0-dev.zip "$jc":/var/www/html/tmp/popups-joomla.zip
 docker compose -p yootheme-lab -f $SANDBOX/docker-compose.yml exec -T -u www-data joomla \
   php cli/joomla.php extension:install --path=tmp/popups-joomla.zip
+# (the installer deletes the zip from tmp/ afterwards: copy it again for every install)
 # first install only: enable the plugin
 docker compose -p yootheme-lab -f $SANDBOX/docker-compose.yml exec -T joomla-db mariadb -u"$JOOMLA_DB_USER" -p"$JOOMLA_DB_PASSWORD" joomla \
   -e "UPDATE joom_extensions SET enabled=1 WHERE type='plugin' AND folder='system' AND element='popups'"
@@ -103,8 +104,24 @@ Joomla menu item rules: the fixtures add a menu `popups-e2e` (shown by no module
 `lft`/`rgt`. Joomla redirects an article to its menu item, so the "elsewhere" case is a second
 article with the same popups.
 
-Results 2026-12-11: WordPress 73/73, Joomla 6.2 75/75 (both with the login check); before M5,
+Results 2026-12-11: WordPress 73/73, Joomla 6.2 75/75 (both with the login check), also with the
+0.1.0 zips installed from scratch and with the 0.2 changes (translations, uninstall); before M5,
 Joomla with `plg_system_cache` on 60/60 (cache hit proven by editing an article in the DB: the old text kept being served).
+
+## Plugins that rewrite HTML/JS (WordPress, manual, 2026-12-11)
+
+One at a time, from wordpress.org (versions at least 7 days old), run the full suite, then
+uninstall and check nothing is left (`wp-config.php` and `.htaccess` compared with a copy, the
+plugin's folders under `wp-content/` and its options removed):
+
+| Plugin | Settings | Result |
+|---|---|---|
+| Autoptimize 3.1.17 | HTML, JS and CSS minify + aggregate, inline JS deferred, also for logged-in users | 73/73 |
+| LiteSpeed Cache 7.9.4 (Apache: no page cache) | JS/CSS minify + combine, HTML minify, JS "delayed" (`optm-js_defer 2`) | 73/73; the delayed bundle still ran without user input, the delay popup opened after 1.3 s |
+| W3 Total Cache 2.11.1 | Page cache "disk: enhanced" (served by Apache, no PHP), minify auto (JS, CSS, HTML) | 73/73, 18 pages served from the cache |
+
+W3 Total Cache's uninstall leaves `wp-content/w3tc-config`, its `wp-content/cache/*` folders,
+19 `w3tc_*` options and a blank line in `wp-config.php`: remove them by hand after the test.
 
 Checked once by hand with touch emulation (2026-12-11), not in the suite: exit intent by fast
 scroll up on a touch device.

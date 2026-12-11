@@ -28,6 +28,8 @@ namespace Joomla\Database {
     {
         /** @param string|list<string> $columns */
         public function select(string|array $columns): static;
+        public function update(string $table): static;
+        public function set(string $condition): static;
         public function from(string $table): static;
         public function where(string $condition): static;
         /** @param list<int> $values */
@@ -44,6 +46,7 @@ namespace Joomla\Database {
         /** @return list<object{id: int|string, params: string}> */
         public function loadObjectList(): array;
         public function loadResult(): mixed;
+        public function execute(): bool;
         /** @return list<mixed> */
         public function loadColumn(): array;
         /**
@@ -94,6 +97,7 @@ namespace Joomla\CMS\Application {
         public function getBody(bool $asArray = false): string {}
         public function setBody(string $content): static {}
         public function redirect(string $url, int $status = 303): never {}
+        public function enqueueMessage(string $msg, string $type = 'message'): void {}
     }
 
     abstract class SiteApplication extends CMSApplication
@@ -101,6 +105,10 @@ namespace Joomla\CMS\Application {
         /** @param array<string, mixed> $options */
         public function getMenu(?string $name = null, array $options = []): \Joomla\CMS\Menu\AbstractMenu {}
     }
+}
+
+namespace Joomla\CMS\Installer {
+    class InstallerAdapter {}
 }
 
 namespace Joomla\CMS {

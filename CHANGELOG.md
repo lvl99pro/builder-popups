@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Translations:** the builder's labels, the site's strings (the close button's accessible name)
+  and the admin pages follow the admin's or site's language. Brazilian Portuguese ships; another
+  language is one JSON file in `modules/popups/languages/`, in the same format as YOOtheme's own.
+  On Joomla the plugin name and options come from `language/*.ini` (en-GB, pt-BR).
+
+### Changed
+
+- **Uninstall** moves the Site-wide popups page (WordPress) or article (Joomla) to the trash, where
+  it can still be restored, and deletes the WordPress option that points to it.
+- The Rules tab's "Start" and "End" are now "Start date" and "End date".
+
+### Tested
+
+- With plugins that rewrite HTML and JavaScript: Autoptimize 3.1.17, LiteSpeed Cache 7.9.4
+  (including "delay JS") and W3 Total Cache 2.11.1, all e2e checks passing with each.
+
 ## [0.1.0] - 2026-12-11
 
 First release, for WordPress and Joomla.
@@ -42,4 +62,5 @@ First release, for WordPress and Joomla.
 
 Tested with YOOtheme Pro 5.0.56 on WordPress 7.1 and Joomla 6.2, PHP 8.4.
 
+[Unreleased]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/compare/v0.1.0...main
 [0.1.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.1.0

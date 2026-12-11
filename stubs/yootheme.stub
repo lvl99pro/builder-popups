@@ -22,6 +22,14 @@ class Config
     public function get(string $key, mixed $default = null): mixed {}
 }
 
+interface Translator
+{
+    public function getLocale(): string;
+
+    /** @param string|array<string, string> $resource */
+    public function addResource($resource, ?string $locale = null): self;
+}
+
 class Metadata
 {
     /** @param string|array<string, mixed> $value */

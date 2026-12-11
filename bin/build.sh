@@ -28,6 +28,11 @@ stage() {
     done
     cp "$root/composer.json" "$root/composer.lock" "$root/LICENSE" "$root/NOTICE" "$dir/"
     for file in "$root/build/$cms"/*; do
+        # Folders (Joomla language/) are copied as they are.
+        if [[ -d "$file" ]]; then
+            cp -R "$file" "$dir/"
+            continue
+        fi
         sed -e "s/{{VERSION}}/$version/g" -e "s/{{DATE}}/$(date -u +%Y-%m-%d)/g" "$file" > "$dir/$(basename "$file")"
     done
 

@@ -209,12 +209,12 @@ return [
             'text' => 'Mobile (below 640px)',
         ],
         'start' => [
-            'label' => 'Start',
+            'label' => 'Start date',
             'type' => 'datetime',
             'description' => 'Optional. The popup opens only from this date on.',
         ],
         'end' => [
-            'label' => 'End',
+            'label' => 'End date',
             'type' => 'datetime',
             'description' => 'Optional. The popup stops opening after this date.',
         ],
