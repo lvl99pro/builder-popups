@@ -3,7 +3,7 @@
 Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
 triggers, frequency caps and accessible defaults. Open source (MIT).
 
-- **Status:** 0.1.0-dev, not released yet. WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.1+.
+- **Status:** 0.1.0, first release ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.1+.
 - **Licence:** MIT (GPL-compatible, so it can be combined with WordPress and Joomla). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
@@ -76,11 +76,13 @@ bin/build.sh all 0.1.0       # dist/popups-{wordpress,joomla}-0.1.0.zip
 tests/e2e/run.sh             # needs the sandbox, see tests/e2e/README.md
 ```
 
-## Install (until the first release)
+## Install
 
-Build the packages (`bin/build.sh all 0.1.0`), then install `dist/popups-wordpress-0.1.0.zip`
-(Plugins → Add New → Upload) or `dist/popups-joomla-0.1.0.zip` (System → Install → Extensions)
-and enable it. YOOtheme Pro must be the active theme / template; without it the plugin stays inert.
+Download `popups-wordpress-<version>.zip` or `popups-joomla-<version>.zip` from the
+[releases](https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases), then install it
+(WordPress: Plugins → Add New → Upload; Joomla: System → Install → Extensions) and enable it.
+YOOtheme Pro must be the active theme / template; without it the plugin stays inert.
+To build from source instead: `bin/build.sh all <version>` writes both zips to `dist/`.
 
 ## Markup contract (for themes and integrations)
 
