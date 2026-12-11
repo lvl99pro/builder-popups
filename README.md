@@ -3,7 +3,7 @@
 Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
 triggers, frequency caps and accessible defaults. Open source (MIT).
 
-- **Status:** 0.1.0, first release ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.1+.
+- **Status:** 0.1.0 released; 0.2.0 in progress ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.1+.
 - **Licence:** MIT (GPL-compatible, so it can be combined with WordPress and Joomla). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
@@ -13,10 +13,10 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 |---|---|
 | **Popup** element: nested builder layout; tabs Content / Settings / Rules / Advanced | Form Bridge on Joomla (its Joomla side is untested in the Forms plugin itself) |
 | Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | Joomla static export: not tested |
-| Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`, Form Bridge `bfforms:sent`) | Page-cache plugins that rewrite HTML/JS (WP Rocket "delay JS", LiteSpeed, W3TC minify): not tested |
+| Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`, Form Bridge `bfforms:sent`) | WP Rocket (commercial): not tested; the free plugins that rewrite HTML/JS are, see below |
 | Frequency: every view, once per session, every N days, stop after `[data-popups-convert]` | |
 | **Site-wide popups**: WordPress: Appearance → Site-wide popups opens the builder on a private page. Joomla: plugin settings → *Manage site-wide popups* opens the builder on an unpublished article (alias `popups-site-wide`). Their Popup elements render on the whole site | Post type / taxonomy / language rules; priority between popups |
-| **Rules**: show/hide on URL patterns and, on Joomla, **menu items** picked from a list of every menu (server, cache-safe), devices and start date (browser), end date (both); dates are read in the site timezone | Translations of the few UI strings ("Close", "Preview") |
+| **Rules**: show/hide on URL patterns and, on Joomla, **menu items** picked from a list of every menu (server, cache-safe), devices and start date (browser), end date (both); dates are read in the site timezone | Translations other than Brazilian Portuguese (add `modules/popups/languages/<locale>.json`) |
 | Consent-aware storage; automatic modals wait for YOOtheme's consent banner | Country rule outside Brazil on real Cloudflare (live test ran from BR only) |
 | **Audience** (M5): everyone / only visitors not logged in / only logged-in users, optionally limited to **roles** (WordPress roles, Joomla groups by name or id), decided on the server (page caches never serve logged-in users) | Caches configured to serve cached pages to logged-in users (e.g. WP Rocket "user cache") would bypass the audience rule |
 | **Country** (M5), verified live on Cloudflare 2026-12-11 (real `/cdn-cgi/trace` → `loc=BR`, BR popup opened, PT-only stayed closed): show / hide lists, read in the browser from Cloudflare's `/cdn-cgi/trace` or a `<meta name="popups-country">` injected at the edge; unknown country → show-list popups stay closed | |
@@ -28,6 +28,9 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 | Events `popups:open`, `popups:close`, `popups:convert` on `document` | |
 | **Static export (Bifrost)**: the full e2e suite passes on an exported copy (42/42, 2026-12-11) | |
 | **Page cache (WP Super Cache 3.1.5)**: 42/42 with the cache on; popups open on HTML verified as served from the cache | |
+| **Plugins that rewrite HTML/JS** (2026-12-11, 73/73 each): Autoptimize 3.1.17 (HTML/JS/CSS minify + aggregate, inline JS deferred), LiteSpeed Cache 7.9.4 (JS/CSS combine + "delay JS"), W3 Total Cache 2.11.1 (disk page cache served by Apache + minify) | |
+| **Translations** (0.2): builder labels, site and admin strings in Brazilian Portuguese; one JSON file per locale in `modules/popups/languages/`, the same format as YOOtheme's | |
+| **Uninstall** (0.2): the Site-wide popups page / article goes to the trash (recoverable), the WordPress option is deleted | |
 | **Form Bridge** end to end (2026-12-11): a real bridged CF7 form sends, `bfforms:sent` opens the popup (`tests/e2e/run.sh form-bridge`, 7/7) | |
 | **Joomla 6.2** (M4): the same e2e checks pass (75/75 with M5 and menu items, 2026-12-11), also with the core page cache (`plg_system_cache`) on; admin page → customizer opens the builder on the site-wide article | |
 
