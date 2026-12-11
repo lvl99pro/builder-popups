@@ -12,7 +12,7 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 | Works | Not yet |
 |---|---|
 | **Popup** element: nested builder layout; tabs Content / Settings / Rules / Advanced | |
-| Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | Joomla static export: not tested |
+| Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | |
 | Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`, Form Bridge `bfforms:sent`) | WP Rocket (commercial): not tested; the free plugins that rewrite HTML/JS are, see below |
 | Frequency: every view, once per session, every N days, stop after `[data-popups-convert]` | |
 | **Site-wide popups**: WordPress: Appearance → Site-wide popups opens the builder on a private page. Joomla: plugin settings → *Manage site-wide popups* opens the builder on an unpublished article (alias `popups-site-wide`). Their Popup elements render on the whole site | |
@@ -26,13 +26,13 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 | One modal at a time (queue); **priority** (0.2): the highest opens first, and "skip if another modal popup already opened" limits a page to one; popup-in-popup removed on the site, warned in the customizer | |
 | Customizer: inline card per popup + **Preview** button that opens the real dialog | |
 | Events `popups:open`, `popups:close`, `popups:convert` on `document` | |
-| **Static export (Bifrost)**: the full e2e suite passes on an exported copy (42/42, 2026-12-11) | |
+| **Static export (Bifrost)**: the full e2e suite passes on an exported copy: WordPress 42/42 (M2), Joomla 109/109 with 0.3.0 served by Bifrost's Worker (`wrangler dev`, local; the test articles are query routes), 2026-12-11 | |
 | **Page cache (WP Super Cache 3.1.5)**: 42/42 with the cache on; popups open on HTML verified as served from the cache | |
 | **Plugins that rewrite HTML/JS** (2026-12-11, 73/73 each): Autoptimize 3.1.17 (HTML/JS/CSS minify + aggregate, inline JS deferred), LiteSpeed Cache 7.9.4 (JS/CSS combine + "delay JS"), W3 Total Cache 2.11.1 (disk page cache served by Apache + minify) | |
 | **Content rules** (0.2): show/hide on content types (WordPress post types; Joomla `article`, `category`, `featured` or a component), show/hide for categories and tags (any taxonomy; Joomla aliases or ids), and show-only languages (Polylang, WPML or the site locale; Joomla's language tag; `pt` covers `pt_BR`). Decided on the server for the page being viewed, so also for site-wide popups; an unknown value fails a show list | |
 | **Translations** (0.2): builder labels, site and admin strings in Brazilian Portuguese; one JSON file per locale in `modules/popups/languages/`, the same format as YOOtheme's | |
 | **Uninstall** (0.2): the Site-wide popups page / article goes to the trash (recoverable), the WordPress option is deleted | |
-| **Form Bridge** end to end (2026-12-11): a real bridged form sends, `bfforms:sent` opens the popup (`tests/e2e/run.sh form-bridge`, 7/7): Contact Form 7 on WordPress, Convert Forms 5.2.7 on Joomla | |
+| **Form Bridge** end to end (2026-12-11): a real bridged form sends, `bfforms:sent` opens the popup (`tests/e2e/run.sh form-bridge`, 7/7, again with 0.3.0): Contact Form 7 on WordPress, Convert Forms 5.2.7 on Joomla | |
 | **Links to popups** (0.3): any link to `#key` opens the popup: a link field of the Button, Image or Panel element (YOOtheme renders them with `uk-scroll`), a menu link (YOOtheme's `uk-scroll` on menu links no longer scrolls to the top), the full URL of the same page; `page#key` opens it on arrival. The customizer card shows the link to copy | A popup picker inside YOOtheme's link field: needs an internal, undocumented customizer API. |
 | **Google-safe on phones** (0.3, modal and fullscreen): an automatic opening on a phone shows as a non-modal bottom bar (at most 35 % of the screen); opened by a click or a link it keeps its layout | |
 | **A/B tests** (0.3): popups with the same test name are variations; each visitor gets one (by weight, kept with functional consent, else for the session); analytics events carry `popup_test` | Statistics: compare the variations in the analytics tool; no built-in report |
