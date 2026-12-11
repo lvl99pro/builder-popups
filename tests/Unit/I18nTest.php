@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+use Popups\I18n;
+
+/** Unescaped single-quoted PHP literals. @return list<string> */
+function popupsLiterals(string $code): array
+{
+    preg_match_all("/'((?:[^'\\\\]|\\\\.)*)'/", $code, $matches);
+
+    return array_map(static fn(string $s): string => stripcslashes($s), $matches[1]);
+}
+
+/** The text up to the parenthesis that closes the call (quotes respected). */
+function popupsCallArguments(string $rest): string
+{
+    $depth = 1;
+    $quote = false;
+    for ($i = 0, $n = strlen($rest); $i < $n; $i++) {
+        $c = $rest[$i];
+        if ($quote) {
+            $i += $c === '\\' ? 1 : 0;
+            $quote = $c !== "'";
+        } elseif ($c === "'") {
+            $quote = true;
+        } elseif ($c === '(' || $c === '[') {
+            $depth++;
+        } elseif (($c === ')' || $c === ']') && --$depth === 0) {
+            return substr($rest, 0, $i);
+        }
+    }
+
+    return $rest;
+}
+
+/**
+ * Every English string the plugin shows: the element's labels, descriptions, option texts and
+ * tab titles (read from the source, so the Joomla-only fields count too), the literals passed to
+ * I18n::t(), and the admin pages' intro constants.
+ *
+ * @return list<string>
+ */
+function popupsSourceStrings(): array
+{
+    $root = dirname(__DIR__, 2) . '/modules';
+    $element = (string) file_get_contents("{$root}/popups/elements/popups_popup/element.php");
+    $strings = [];
+
+    preg_match_all("/'(?:label|description|text|title)' => ('(?:[^'\\\\]|\\\\.)*')/", $element, $m);
+    foreach ($m[1] as $literal) {
+        $strings[] = popupsLiterals($literal)[0];
+    }
+
+    // Option texts: `'Visible text' => 'value',` (keys starting with a capital letter).
+    preg_match_all("/^\\s*('[A-Z](?:[^'\\\\]|\\\\.)*') => '[a-z-]+',$/m", $element, $m);
+    foreach ($m[1] as $literal) {
+        $strings[] = popupsLiterals($literal)[0];
+    }
+
+    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+    foreach ($files as $file) {
+        if ($file->getExtension() !== 'php') {
+            continue;
+        }
+        foreach (file($file->getPathname()) ?: [] as $line) {
+            $start = strpos($line, 'I18n::t(');
+            if ($start !== false) {
+                $literals = popupsLiterals(popupsCallArguments(substr($line, $start + 8)));
+                // Skip placeholder names such as '%title%' and non-text arguments.
+                $strings = [...$strings, ...array_filter($literals, static fn(string $s): bool => preg_match('/^%\w+%$|^<|^$/', $s) !== 1)];
+            }
+        }
+    }
+
+    foreach ([Popups\WordPress\AdminPage::class, Popups\Joomla\AdminPage::class] as $class) {
+        $strings[] = (string) (new ReflectionClassConstant($class, 'INTRO'))->getValue();
+    }
+
+    // Shared with YOOtheme's own files, which already translate them.
+    $yootheme = ['Popup', 'Width', 'Default', 'Roles', 'Content', 'Settings', 'Advanced'];
+
+    return array_values(array_diff(array_unique($strings), $yootheme));
+}
+
+/** @return list<string> */
+function popupsLocales(): array
+{
+    return array_map(static fn(string $f): string => basename($f, '.json'), glob(I18n::directory() . '/*.json') ?: []);
+}
+
+it('ships at least Brazilian Portuguese', function () {
+    expect(popupsLocales())->toContain('pt_BR');
+});
+
+it('translates every string the plugin shows', function (string $locale) {
+    $missing = array_values(array_diff(popupsSourceStrings(), array_keys(I18n::strings($locale))));
+
+    expect($missing)->toBe([]);
+})->with(popupsLocales());
+
+it('keeps no stale keys', function (string $locale) {
+    $stale = array_values(array_diff(array_keys(I18n::strings($locale)), popupsSourceStrings(), ['Close']));
+
+    expect($stale)->toBe([]);
+})->with(popupsLocales());
+
+it('keeps placeholders and markup in every translation', function (string $locale) {
+    $shape = static function (string $s): array {
+        preg_match_all('/%\w+%|<\/?\w+/', $s, $m);
+        sort($m[0]);
+
+        return $m[0];
+    };
+
+    foreach (I18n::strings($locale) as $english => $translated) {
+        expect($shape($translated))->toBe($shape($english), "{$locale}: {$english}");
+    }
+})->with(popupsLocales());
+
+it('translates with parameters and falls back to English', function () {
+    expect(I18n::t('Popup: %label%', ['%label%' => 'Offer'], 'pt_BR'))->toBe('Pop-up: Offer')
+        ->and(I18n::t('Close', [], 'pt_BR'))->toBe('Fechar')
+        ->and(I18n::t('Close', [], 'de_DE'))->toBe('Close')
+        ->and(I18n::t('Not translated', [], 'pt_BR'))->toBe('Not translated');
+});
+
+it('rejects locale names that are not plain codes', function () {
+    expect(I18n::file('../pt_BR'))->toBeNull()
+        ->and(I18n::file('pt_BR'))->not->toBeNull();
+});

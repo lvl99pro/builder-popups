@@ -8,6 +8,7 @@
  * @var YOOtheme\View        $this
  */
 
+use Popups\I18n;
 use Popups\Json;
 use Popups\PopupSettings;
 use Popups\SiteTimezone;
@@ -26,7 +27,7 @@ if ($settings->layout === 'modal') {
 }
 
 $close = $settings->closeButton
-    ? '<button type="button" class="popups-dialog__close" uk-close data-popups-close aria-label="Close"></button>'
+    ? sprintf('<button type="button" class="popups-dialog__close" uk-close data-popups-close aria-label="%s"></button>', $escape(I18n::t('Close')))
     : '';
 
 // Customizer: a unique key per render and no automatic trigger, so the preview never opens by
@@ -60,12 +61,12 @@ if (!$isCustomizer) {
 
 // Customizer: show the popup inline so its layout can be edited like any other content.
 $meta = '<div class="uk-flex uk-flex-between uk-flex-middle uk-margin-small-bottom">'
-    . '<div class="uk-text-meta">Popup · ' . $escape($settings->label) . '</div>'
-    . sprintf('<button type="button" class="uk-button uk-button-default uk-button-small" data-popups-open="%s">Preview</button>', $escape($key))
+    . '<div class="uk-text-meta">' . $escape(I18n::t('Popup: %label%', ['%label%' => $settings->label])) . '</div>'
+    . sprintf('<button type="button" class="uk-button uk-button-default uk-button-small" data-popups-open="%s">%s</button>', $escape($key), $escape(I18n::t('Preview')))
     . '</div>';
 
 if (!empty($props['popups_nested'])) {
-    $meta .= '<div class="uk-alert uk-alert-warning">A popup inside another popup is not shown on the site. Move it out of this popup.</div>';
+    $meta .= '<div class="uk-alert uk-alert-warning">' . $escape(I18n::t('A popup inside another popup is not shown on the site. Move it out of this popup.')) . '</div>';
 }
 
 echo $this->el('div', [

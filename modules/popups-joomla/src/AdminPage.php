@@ -9,6 +9,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Session\Session;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Registry\Registry;
+use Popups\I18n;
 use YOOtheme\Url;
 
 /**
@@ -20,6 +21,9 @@ use YOOtheme\Url;
 final class AdminPage
 {
     public const URL = 'index.php?option=com_ajax&group=system&plugin=popups&format=html';
+    private const INTRO = 'Add <strong>Popup</strong> elements to the unpublished <em>Site-wide popups</em> article. Each popup '
+        . 'appears on every page of the site unless its <strong>Rules</strong> tab limits it '
+        . '(URLs, devices, start and end dates). Other elements in that article are ignored.';
 
     public function __construct(private readonly SiteArticle $article) {}
 
@@ -35,12 +39,12 @@ final class AdminPage
         $user = $app->getIdentity();
 
         if ($user === null || !$user->authorise('core.edit', 'com_content') || !$user->authorise('core.edit', 'com_templates')) {
-            throw new \RuntimeException('Sorry, you are not allowed to edit site-wide popups.', 403);
+            throw new \RuntimeException(I18n::t('Sorry, you are not allowed to edit site-wide popups.'), 403);
         }
 
         if ($app->getInput()->getMethod() === 'POST') {
             if (!Session::checkToken()) {
-                throw new \RuntimeException('popups: invalid form token, reload the page and try again.', 403);
+                throw new \RuntimeException(I18n::t('Invalid form token, reload the page and try again.'), 403);
             }
 
             $app->redirect($this->customizerUrl($this->article->ensure()->id));
@@ -52,22 +56,21 @@ final class AdminPage
     private function page(): string
     {
         $article = $this->article->find();
-        $label = $article === null ? 'Create and open in the builder' : 'Open in the builder';
-        $info = $article === null ? '' : sprintf(
-            '<p>Article: <code>%s</code> (ID %d, %s).</p>',
-            htmlspecialchars($article->title, ENT_QUOTES),
-            $article->id,
-            $article->state === 1 ? 'published' : 'unpublished',
-        );
+        $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $label = I18n::t($article === null ? 'Create and open in the builder' : 'Open in the builder');
+        $info = $article === null ? '' : '<p>' . $escape(I18n::t('Article: %title% (ID %id%, %status%).', [
+            '%title%' => $article->title,
+            '%id%' => $article->id,
+            '%status%' => I18n::t($article->state === 1 ? 'published' : 'unpublished'),
+        ])) . '</p>';
 
-        return '<div class="p-3"><h1>Site-wide popups</h1>'
-            . '<p>Add <strong>Popup</strong> elements to the unpublished <em>Site-wide popups</em> article. Each popup '
-            . 'appears on every page of the site unless its <strong>Rules</strong> tab limits it '
-            . '(URLs, devices, start and end dates). Other elements in that article are ignored.</p>'
+        // The intro is trusted markup from the plugin's own translation files (strong/em only).
+        return '<div class="p-3"><h1>' . $escape(I18n::t('Site-wide popups')) . '</h1>'
+            . '<p>' . strip_tags(I18n::t(self::INTRO), '<strong><em>') . '</p>'
             . $info
             . '<form method="post" action="' . htmlspecialchars(self::URL, ENT_QUOTES) . '">'
             . '<input type="hidden" name="' . Session::getFormToken() . '" value="1">'
-            . '<button type="submit" class="btn btn-primary">' . $label . '</button>'
+            . '<button type="submit" class="btn btn-primary">' . $escape($label) . '</button>'
             . '</form></div>';
     }
 
