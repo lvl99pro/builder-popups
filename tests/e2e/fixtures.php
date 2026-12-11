@@ -257,6 +257,10 @@ $findForm = static function (mixed $node) use (&$findForm): ?array {
 };
 $bridgeForm = $bridge && preg_match('/<!--\s*(\{.*\})\s*-->/s', $bridge->post_content, $m) ? $findForm(json_decode($m[1], true)) : null;
 
+if ($bridgeForm === null && ($stale = get_page_by_path('popups-e2e-form-bridge', OBJECT, 'page'))) {
+    // Source gone: do not leave a stale copy behind.
+    wp_delete_post($stale->ID, true);
+}
 if ($bridgeForm !== null) {
     $pages['formBridge'] = $upsert('popups-e2e-form-bridge', 'Popups e2e Form Bridge (real)', $page([
         $host,
