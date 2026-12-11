@@ -64,7 +64,7 @@ return [
             if (!$isCustomizer) {
                 $path = UrlRules::pathFromRequestUri((string) ($_SERVER['REQUEST_URI'] ?? '/'));
 
-                if (!PopupSettings::fromProps($node->props, SiteTimezone::get())->renderableAt($path, time(), Visitor::isLoggedIn(), Visitor::roles())) {
+                if (!PopupSettings::fromProps($node->props, SiteTimezone::get())->renderableAt($path, time(), Visitor::isLoggedIn(), Visitor::roles(), Visitor::menuItem())) {
                     return false;
                 }
             }
@@ -205,6 +205,16 @@ return [
             'type' => 'datetime',
             'description' => 'Optional. The popup stops opening after this date.',
         ],
+        'menu_show' => [
+            'label' => 'Show on menu items (Joomla)',
+            'attrs' => ['placeholder' => '101, 205'],
+            'description' => 'Optional, Joomla only. Menu item IDs (Menus → Items, ID column), comma-separated. Ignored on WordPress.',
+        ],
+        'menu_hide' => [
+            'label' => 'Hide on menu items (Joomla)',
+            'attrs' => ['placeholder' => '310'],
+            'description' => 'Optional, Joomla only. Wins over "Show on menu items".',
+        ],
         'audience' => [
             'label' => 'Visitors',
             'type' => 'select',
@@ -272,7 +282,7 @@ return [
                 ],
                 [
                     'title' => 'Rules',
-                    'fields' => ['show_on', 'hide_on', 'audience', 'roles', 'device_desktop', 'device_tablet', 'device_mobile', 'countries_show', 'countries_hide', 'start', 'end'],
+                    'fields' => ['show_on', 'hide_on', 'menu_show', 'menu_hide', 'audience', 'roles', 'device_desktop', 'device_tablet', 'device_mobile', 'countries_show', 'countries_hide', 'start', 'end'],
                 ],
                 [
                     'title' => 'Advanced',

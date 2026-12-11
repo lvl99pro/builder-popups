@@ -64,6 +64,18 @@ namespace Joomla\CMS\User {
     }
 }
 
+namespace Joomla\CMS\Menu {
+    class MenuItem
+    {
+        public int $id = 0;
+    }
+
+    abstract class AbstractMenu
+    {
+        public function getActive(): ?MenuItem {}
+    }
+}
+
 namespace Joomla\CMS\Document {
     class Document {}
     class HtmlDocument extends Document {}
@@ -82,6 +94,12 @@ namespace Joomla\CMS\Application {
         public function getBody(bool $asArray = false): string {}
         public function setBody(string $content): static {}
         public function redirect(string $url, int $status = 303): never {}
+    }
+
+    abstract class SiteApplication extends CMSApplication
+    {
+        /** @param array<string, mixed> $options */
+        public function getMenu(?string $name = null, array $options = []): \Joomla\CMS\Menu\AbstractMenu {}
     }
 }
 

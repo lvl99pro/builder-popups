@@ -58,6 +58,10 @@ final class PopupSettings
         public readonly array $countriesHide = [],
         /** @var list<string> lower-case role slugs / group names or ids; only with audience "members" */
         public readonly array $roles = [],
+        /** @var list<int> Joomla menu item ids; ignored where the CMS has no menu items */
+        public readonly array $menuShow = [],
+        /** @var list<int> */
+        public readonly array $menuHide = [],
     ) {}
 
     /**
@@ -115,6 +119,8 @@ final class PopupSettings
             countriesShow: self::countries($props['countries_show'] ?? ''),
             countriesHide: self::countries($props['countries_hide'] ?? ''),
             roles: self::roles($props['roles'] ?? ''),
+            menuShow: self::ids($props['menu_show'] ?? ''),
+            menuHide: self::ids($props['menu_hide'] ?? ''),
         );
     }
 
@@ -125,8 +131,10 @@ final class PopupSettings
      * date and country are left to the browser.
      *
      * @param list<string> $roles the visitor's roles / groups (names or ids), any case
+     * @param int|null $menuItem active Joomla menu item id (0 = none); null where there are no
+     *                           menu items (WordPress): the menu rules are then ignored
      */
-    public function renderableAt(string $path, int $now, bool $loggedIn = false, array $roles = []): bool
+    public function renderableAt(string $path, int $now, bool $loggedIn = false, array $roles = [], ?int $menuItem = null): bool
     {
         if ($this->devices === [] || ($this->end !== null && $this->end <= $now)) {
             return false;
@@ -140,6 +148,16 @@ final class PopupSettings
             $mine = array_map(static fn(string $role): string => strtolower(trim($role)), $roles);
 
             if (array_intersect($this->roles, $mine) === []) {
+                return false;
+            }
+        }
+
+        if ($menuItem !== null) {
+            if (in_array($menuItem, $this->menuHide, true)) {
+                return false;
+            }
+
+            if ($this->menuShow !== [] && !in_array($menuItem, $this->menuShow, true)) {
                 return false;
             }
         }
@@ -228,6 +246,19 @@ final class PopupSettings
         $roles = preg_split('/\s*[,\n]+\s*/', strtolower(self::text($value)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         return array_values(array_unique($roles));
+    }
+
+    /**
+     * "101, 205" → [101, 205]: positive integers separated by commas, spaces or new lines.
+     *
+     * @return list<int>
+     */
+    private static function ids(mixed $value): array
+    {
+        $parts = preg_split('/[\s,;]+/', self::text($value), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $ids = array_map('intval', array_filter($parts, static fn(string $part): bool => ctype_digit($part)));
+
+        return array_values(array_unique(array_filter($ids, static fn(int $id): bool => $id > 0)));
     }
 
     private static function eventName(mixed $value): string

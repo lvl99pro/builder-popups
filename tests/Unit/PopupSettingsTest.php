@@ -186,3 +186,14 @@ it('limits members-only popups to roles, case-insensitively', function () {
         ->and(PopupSettings::fromProps(['audience' => 'members'])->renderableAt('/', 0, true, []))->toBeTrue()
         ->and(PopupSettings::fromProps(['audience' => 'everyone', 'roles' => 'editor'])->renderableAt('/', 0, false))->toBeTrue();
 });
+
+it('applies Joomla menu item rules, and ignores them without menu items', function () {
+    $s = PopupSettings::fromProps(['menu_show' => '101, 205 x -3 0', 'menu_hide' => '205']);
+
+    expect($s->menuShow)->toBe([101, 205])
+        ->and($s->renderableAt('/', 0, false, [], 101))->toBeTrue()
+        ->and($s->renderableAt('/', 0, false, [], 205))->toBeFalse()
+        ->and($s->renderableAt('/', 0, false, [], 0))->toBeFalse()
+        ->and($s->renderableAt('/', 0, false, [], null))->toBeTrue()
+        ->and(PopupSettings::fromProps(['menu_hide' => '7'])->renderableAt('/', 0, false, [], 0))->toBeTrue();
+});

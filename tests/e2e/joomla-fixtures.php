@@ -107,6 +107,8 @@ $scenarios = [
         $popup(['title' => 'Admins only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'admins', 'audience' => 'members', 'roles' => 'administrator, Super Users'], [$headline('E2E-ADMINS')]),
         $popup(['title' => 'Customers only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'customers', 'audience' => 'members', 'roles' => 'customer'], [$headline('E2E-CUSTOMERS')]),
     ],
+    'menu' => [$host], // layout set below, once the menu item id is known
+    'menu-other' => [$host], // same popups, reached without that menu item
     'site-a' => [$host],
     'site-b' => [$host],
 ];
@@ -130,18 +132,20 @@ $insert = $db->prepare("INSERT INTO {$p}content
      images, urls, attribs, metakey, metadesc, metadata, access, language, version)
     VALUES (?, ?, ?, ?, ?, 2, ?, 0, ?, ?, '{}', '{}', '{}', '', '', '{}', 1, '*', 1)");
 
-$upsert = static function (string $alias, string $title, string $fulltext, int $state) use ($delete, $insert, $mode): void {
+$upsert = static function (string $alias, string $title, string $fulltext, int $state) use ($delete, $insert, $mode, $db): int {
     $delete->bind_param('s', $alias);
     $delete->execute();
 
     if ($mode === 'cleanup') {
-        return;
+        return 0;
     }
 
     $intro = '<p>Popups e2e.</p>';
     $now = gmdate('Y-m-d H:i:s');
     $insert->bind_param('ssssisss', $title, $alias, $intro, $fulltext, $state, $now, $now, $now);
     $insert->execute();
+
+    return (int) $db->insert_id;
 };
 
 $urls = [];
@@ -153,5 +157,50 @@ foreach ($scenarios as $slug => $elements) {
 }
 
 $upsert('popups-site-wide', 'Site-wide popups', $siteWide, 0);
+
+// Menu item rules (Joomla only): a menu of its own ("popups-e2e", shown by no module, so the shared
+// sandbox's navigation never changes) with one item for the "menu" article. Nested set: the item
+// is added as the root's last child (lft/rgt shifted by 2) and removed the same way.
+$menuAlias = 'popups-e2e-menu';
+$found = $db->prepare("SELECT id, lft, rgt FROM {$p}menu WHERE alias = ? AND menutype = 'popups-e2e' AND client_id = 0");
+$found->bind_param('s', $menuAlias);
+$found->execute();
+if ($old = $found->get_result()->fetch_assoc()) {
+    $db->query("DELETE FROM {$p}menu WHERE id = " . (int) $old['id']);
+    $db->query("UPDATE {$p}menu SET rgt = rgt - 2 WHERE rgt > " . (int) $old['rgt']);
+    $db->query("UPDATE {$p}menu SET lft = lft - 2 WHERE lft > " . (int) $old['rgt']);
+}
+$db->query("DELETE FROM {$p}menu_types WHERE menutype = 'popups-e2e'");
+
+if ($mode !== 'cleanup') {
+    $db->query("INSERT INTO {$p}menu_types (asset_id, menutype, title, description, client_id, ordering)
+        VALUES (0, 'popups-e2e', 'Popups e2e', 'Test menu for Builder Popups (no module shows it)', 0, 99)");
+    $articleId = (int) $db->query("SELECT id FROM {$p}content WHERE alias = 'popups-e2e-menu'")->fetch_column();
+    $componentId = (int) $db->query("SELECT extension_id FROM {$p}extensions WHERE type = 'component' AND element = 'com_content'")->fetch_column();
+    $rootRgt = (int) $db->query("SELECT rgt FROM {$p}menu WHERE id = 1")->fetch_column();
+    $db->query("UPDATE {$p}menu SET rgt = rgt + 2 WHERE rgt >= {$rootRgt}");
+    $db->query("UPDATE {$p}menu SET lft = lft + 2 WHERE lft > {$rootRgt}");
+    $link = "index.php?option=com_content&view=article&id={$articleId}";
+    $item = $db->prepare("INSERT INTO {$p}menu
+        (menutype, title, alias, note, path, link, type, published, parent_id, level, component_id,
+         browserNav, access, img, template_style_id, params, lft, rgt, home, language, client_id)
+        VALUES ('popups-e2e', 'Popups e2e menu', ?, '', ?, ?, 'component', 1, 1, 1, ?, 0, 1, '', 0, '{}', ?, ?, 0, '*', 0)");
+    $lft = $rootRgt;
+    $rgt = $rootRgt + 1;
+    $item->bind_param('sssiii', $menuAlias, $menuAlias, $link, $componentId, $lft, $rgt);
+    $item->execute();
+    $itemId = (int) $db->insert_id;
+
+    $menuLayout = $layout([$host,
+        $popup(['title' => 'Menu only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'menu-only', 'menu_show' => (string) $itemId], [$headline('E2E-MENU-ONLY')]),
+        $popup(['title' => 'Menu hidden', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'menu-hidden', 'menu_hide' => (string) $itemId], [$headline('E2E-MENU-HIDDEN')]),
+    ]);
+    // Joomla redirects an article to its menu item, so the "elsewhere" case uses a second article.
+    $set = $db->prepare("UPDATE {$p}content SET `fulltext` = ? WHERE alias IN ('popups-e2e-menu', 'popups-e2e-menu-other')");
+    $set->bind_param('s', $menuLayout);
+    $set->execute();
+    // SEF URL of an item in a menu without a home item: /index.php/<alias>.
+    $urls['menu-item'] = "/index.php/{$menuAlias}";
+}
 
 echo json_encode($mode === 'cleanup' ? ['cleanup' => count($scenarios) + 1] : $urls, JSON_UNESCAPED_SLASHES), "\n";

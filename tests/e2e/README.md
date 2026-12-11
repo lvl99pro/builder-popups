@@ -87,7 +87,12 @@ kept for the session, edge `<meta>` wins), analytics into a `dataLayer`, audienc
 — with `POPUPS_E2E_LOGIN=user:password` — as a logged-in user (roles: admins-only shown,
 customers-only not).
 
-Results 2026-12-11: WordPress 73/73, Joomla 6.2 73/73 (both with the login check); before M5,
+Joomla menu item rules: the fixtures add a menu `popups-e2e` (shown by no module) with one item
+— inserted into the nested set as the root's last child; `cleanup` removes it and restores
+`lft`/`rgt`. Joomla redirects an article to its menu item, so the "elsewhere" case is a second
+article with the same popups.
+
+Results 2026-12-11: WordPress 73/73, Joomla 6.2 75/75 (both with the login check); before M5,
 Joomla with `plg_system_cache` on 60/60 (cache hit proven by editing an article in the DB: the old text kept being served).
 
 Checked once by hand with touch emulation (2026-12-11), not in the suite: exit intent by fast

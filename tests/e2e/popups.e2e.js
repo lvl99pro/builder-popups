@@ -243,6 +243,14 @@ async (page) => {
   await fresh('audience');
   check('audience: visitor gets the guests-only popup, not the members-only one', JSON.stringify(await templates()) === JSON.stringify(['popups-guests']), (await templates()).join(','));
 
+  // Joomla only: menu item rules (the fixtures add a menu item for the "menu" article).
+  if (urls?.['menu-item']) {
+    await page.goto(base + urls['menu-item']);
+    check('menu: on the menu item, the menu-only popup renders and the menu-hidden one does not', JSON.stringify(await templates()) === JSON.stringify(['popups-menu-only']), (await templates()).join(','));
+    await page.goto(url('menu-other'));
+    check('menu: the same popups on a page outside that menu item → the opposite', JSON.stringify(await templates()) === JSON.stringify(['popups-menu-hidden']), (await templates()).join(','));
+  }
+
   // --- consent banner: an automatic modal waits for the visitor's choice -----------------------
   // Fake banner with the same contract as YOOtheme's consent.js (consent.element +
   // "yootheme:consent.change"). Last scenario: the init script stays for the rest of the session.

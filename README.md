@@ -11,11 +11,11 @@ Spike: [`spike/README.md`](spike/README.md)
 | Works | Not yet |
 |---|---|
 | **Popup** element: nested builder layout; tabs Content / Settings / Rules / Advanced | Form Bridge on Joomla (its Joomla side is untested in the Forms plugin itself) |
-| Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | Joomla static export: not tested |
+| Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | Joomla static export: not tested; menu item rules take IDs typed by hand (no menu picker yet) |
 | Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`, Form Bridge `bfforms:sent`) | Page-cache plugins that rewrite HTML/JS (WP Rocket "delay JS", LiteSpeed, W3TC minify): not tested |
 | Frequency: every view, once per session, every N days, stop after `[data-popups-convert]` | Menu-item rules on Joomla (URL patterns cover them for now) |
 | **Site-wide popups**: WordPress: Appearance → Site-wide popups opens the builder on a private page. Joomla: plugin settings → *Manage site-wide popups* opens the builder on an unpublished article (alias `popups-site-wide`). Their Popup elements render on the whole site | Post type / taxonomy / language rules; priority between popups |
-| **Rules**: show/hide on URL patterns (server, cache-safe), devices and start date (browser), end date (both); dates are read in the site timezone | Translations of the few UI strings ("Close", "Preview") |
+| **Rules**: show/hide on URL patterns and, on Joomla, **menu items** (server, cache-safe), devices and start date (browser), end date (both); dates are read in the site timezone | Translations of the few UI strings ("Close", "Preview") |
 | Consent-aware storage; automatic modals wait for YOOtheme's consent banner | Country lookup against a real Cloudflare zone (e2e mocks `/cdn-cgi/trace`) |
 | **Audience** (M5): everyone / only visitors not logged in / only logged-in users, optionally limited to **roles** (WordPress roles, Joomla groups by name or id), decided on the server (page caches never serve logged-in users) | Caches configured to serve cached pages to logged-in users (e.g. WP Rocket "user cache") would bypass the audience rule |
 | **Country** (M5): show / hide lists, read in the browser from Cloudflare's `/cdn-cgi/trace` or a `<meta name="popups-country">` injected at the edge; unknown country → show-list popups stay closed | |
@@ -28,7 +28,7 @@ Spike: [`spike/README.md`](spike/README.md)
 | **Static export (Bifrost)**: the full e2e suite passes on an exported copy (42/42, 2026-12-11) | |
 | **Page cache (WP Super Cache 3.1.5)**: 42/42 with the cache on; popups open on HTML verified as served from the cache | |
 | **Form Bridge** end to end (2026-12-11): a real bridged CF7 form sends, `bfforms:sent` opens the popup (`tests/e2e/run.sh form-bridge`, 7/7) | |
-| **Joomla 6.2** (M4): the same e2e checks pass (73/73 with M5, 2026-12-11), also with the core page cache (`plg_system_cache`) on; admin page → customizer opens the builder on the site-wide article | |
+| **Joomla 6.2** (M4): the same e2e checks pass (75/75 with M5 and menu items, 2026-12-11), also with the core page cache (`plg_system_cache`) on; admin page → customizer opens the builder on the site-wide article | |
 
 ## Before pushing
 

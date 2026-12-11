@@ -63,4 +63,19 @@ final class Visitor
 
         return $roles;
     }
+
+    /**
+     * Active Joomla menu item id (0 when none); null on CMSs without menu items (WordPress).
+     * Derived from the URL by Joomla's router, so it is as cache-safe as the URL rules.
+     */
+    public static function menuItem(): ?int
+    {
+        $app = class_exists(\Joomla\CMS\Factory::class) ? \Joomla\CMS\Factory::getApplication() : null;
+
+        if (!$app instanceof \Joomla\CMS\Application\SiteApplication) {
+            return null;
+        }
+
+        return (int) ($app->getMenu()->getActive()->id ?? 0);
+    }
 }
