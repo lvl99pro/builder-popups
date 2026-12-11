@@ -76,6 +76,8 @@ $scenarios = [
     // this page), and page#key on arrival. Tall spacer: uk-scroll must not jump to the top.
     'links' => [$host,
         $node('button', [], [$node('button_item', ['content' => 'Open via button', 'link' => '#popups-link-a'])]),
+        $node('image', ['image' => '/popups-e2e-image.svg', 'image_alt' => 'Open via image', 'link' => '#popups-link-a']),
+        $node('panel', ['title' => 'Open via panel', 'content' => 'Panel card', 'link' => '#popups-link-a', 'panel_link' => true]),
         $html('<div style="height: 1500px"></div><a href="#popups-link-a" uk-scroll class="scroll-link">Scroll link</a> <a href="#" class="self-link">Self link</a> <a href="#popups-e2e-nothing" class="plain-anchor">Plain anchor</a>'),
         $popup(['title' => 'Linked popup', 'trigger' => 'click', 'popup_key' => 'link-a'], [$headline('E2E-LINKED')]),
     ],

@@ -280,6 +280,15 @@ async (page) => {
   await page.getByText('Open via button').click();
   check('links: a YOOtheme Button element linking to #key opens the popup', await waitOpen('Linked popup', 2000));
   await page.keyboard.press('Escape');
+  await page.locator('a.el-link[href="#popups-link-a"]').first().click();
+  check('links: an Image element link opens it', await waitOpen('Linked popup', 2000));
+  await page.keyboard.press('Escape');
+  const panelLink = page.locator('a[href="#popups-link-a"]', { hasText: 'Open via panel' }).first();
+  check('links: the Panel link carries uk-scroll (as YOOtheme renders it)', await panelLink.evaluate((a) => a.hasAttribute('uk-scroll')));
+  await panelLink.click();
+  check('links: a Panel element link (whole card) opens it', await waitOpen('Linked popup', 2000));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.keyboard.press('Escape');
   await page.locator('.scroll-link').scrollIntoViewIfNeeded();
   const scrolledTo = await page.evaluate(() => window.scrollY);
   await page.click('.scroll-link');
