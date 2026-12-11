@@ -45,7 +45,8 @@ The Forms plugin's own sandbox fixtures may be gone (its session cleans up). For
 they were restored only for the run and removed after: on WordPress the Forms mail sink as
 `mu-plugins/popups-e2e-mail-sink.php`; on Joomla Convert Forms 5.2.7, a Forms build, a form made from
 the Forms fixture `tests/Unit/fixtures/convertforms-5.2.7-all-types.json` and a `bridge-cf-test`
-article. Result with the 0.2.0 zips: 7/7 on both.
+article. Result with the 0.2.0 zips: 7/7 on both; again with 0.3.0 (2026-12-11), 7/7 on both (Joomla:
+the conversion was saved; no notification mail reached `/tmp/joomla-mail.eml` this time).
 
 ## Country rule on real Cloudflare (manual, 2026-12-11)
 
@@ -95,9 +96,18 @@ POPUPS_E2E_BASE=http://localhost:8099 POPUPS_E2E_STATIC=1 tests/e2e/run.sh
 Static mode only changes the asset check: the exporter strips `?ver=` (its rule R6). Afterwards
 revoke the token and `wp plugin uninstall static-export-connector`.
 
+Joomla (2026-12-11, 0.3.0: 109/109): install Bifrost's `pkg_staticexport` in the sandbox, create a
+token (`php cli/joomla.php staticexport:token generate`), export with `--api-base
+/api/index.php/v1/static-export` and without `--worker-dir none`. The test articles have no menu
+item, so their URLs carry `?catid=2` and are exported as query routes (`_q/`) that only the Worker
+answers: serve the export with `wrangler dev --local --port 8099` (steps in Bifrost's
+`worker/README.md`, "Use it on an export"), then run with `POPUPS_E2E_BASE=http://localhost:8099
+POPUPS_E2E_STATIC=1 POPUPS_E2E_URLS=/tmp/popups-joomla-urls.json`. The admin-page check is skipped
+in static mode. Afterwards: `staticexport:token revoke` and remove the package.
+
 ## Coverage and gaps
 
-Covered (84 checks on WordPress, 86 on Joomla): inert template, delay/click/load triggers, `#key` and `data-popups-open`
+Covered (108 checks on WordPress, 111 on Joomla, 0.3.0): inert template, delay/click/load triggers, `#key` and `data-popups-open`
 openers, modal vs bar, focus in / focus return / bar keeps focus, Esc, close button, backdrop,
 session cap, conversion, one-modal queue, priority and "skip if another opened", content rules
 (type, category, language; also for site-wide popups), popup-in-popup removed, zero assets without popups,
