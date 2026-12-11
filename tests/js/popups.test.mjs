@@ -150,6 +150,7 @@ test('validEventName', async () => {
 
 // --- M5 ----------------------------------------------------------------------------------------
 import { analyticsAllowed, countryAllowed, countryFromTrace, needsCountry, sendAnalytics } from '../../modules/popups/assets/popups.js';
+import { enqueue } from '../../modules/popups/assets/popups.js';
 
 test('countryAllowed: show list, hide list, unknown country', () => {
   const show = { countries: { show: ['BR', 'PT'], hide: [] } };
@@ -202,4 +203,20 @@ test('sendAnalytics forwards to the tools present, gtag before dataLayer', () =>
 
   assert.deepEqual(sendAnalytics({}, 'open', { key: 'k' }), [], 'nothing present: nothing sent');
   assert.deepEqual(sendAnalytics({ plausible: () => { throw new Error('broken'); } }, 'open', { key: 'k' }), [], 'a broken tool is skipped');
+});
+
+test('enqueue keeps the modal queue in priority order, ties in arrival order, no duplicates', () => {
+  const item = (key, priority) => ({ popup: { cfg: { key, priority } }, trigger: 'load' });
+  const a = item('a', 0);
+  const b = item('b', 5);
+  const c = item('c', 0);
+  const d = item('d', 5);
+  const e = item('e', -3);
+  const queue = [];
+  for (const request of [a, b, c, d, e, a]) enqueue(queue, request);
+  assert.deepEqual(queue.map((q) => q.popup.cfg.key), ['b', 'd', 'a', 'c', 'e']);
+  // A missing or non-numeric priority counts as 0.
+  const f = { popup: { cfg: { key: 'f' } }, trigger: 'load' };
+  enqueue(queue, f);
+  assert.deepEqual(queue.map((q) => q.popup.cfg.key), ['b', 'd', 'a', 'c', 'f', 'e']);
 });

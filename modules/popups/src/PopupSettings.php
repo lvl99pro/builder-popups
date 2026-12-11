@@ -12,6 +12,7 @@ namespace Popups;
  */
 final class PopupSettings
 {
+    public const MAX_PRIORITY = 100;
     public const LAYOUTS = ['modal', 'fullscreen', 'bar-bottom', 'bar-top', 'slide-in-right', 'slide-in-left'];
     public const TRIGGERS = ['load', 'delay', 'scroll', 'click', 'exit', 'visible', 'idle', 'event'];
     public const FREQUENCIES = ['always', 'session', 'days'];
@@ -62,6 +63,20 @@ final class PopupSettings
         public readonly array $menuShow = [],
         /** @var list<int> */
         public readonly array $menuHide = [],
+        /** Modal popups only: higher opens first when several want to open (browser queue). */
+        public readonly int $priority = 0,
+        /** Modal popups only: do not open when another modal popup already opened on this page view. */
+        public readonly bool $skipIfShown = false,
+        /** @var list<string> content types (WordPress post types, Joomla views); lower case */
+        public readonly array $typesShow = [],
+        /** @var list<string> */
+        public readonly array $typesHide = [],
+        /** @var list<string> category / tag slugs (Joomla: aliases or ids); lower case */
+        public readonly array $termsShow = [],
+        /** @var list<string> */
+        public readonly array $termsHide = [],
+        /** @var list<string> normalised language codes (`pt`, `pt_br`) */
+        public readonly array $languages = [],
     ) {}
 
     /**
@@ -121,6 +136,14 @@ final class PopupSettings
             roles: self::roles($props['roles'] ?? ''),
             menuShow: self::ids($props['menu_show'] ?? ''),
             menuHide: self::ids($props['menu_hide'] ?? ''),
+            // Not part of the key: changing them must not reset the frequency caps.
+            priority: is_numeric($props['priority'] ?? null) ? self::clamp($props['priority'], -self::MAX_PRIORITY, self::MAX_PRIORITY) : 0,
+            skipIfShown: self::bool($props['skip_if_shown'] ?? false),
+            typesShow: self::slugs($props['types_show'] ?? ''),
+            typesHide: self::slugs($props['types_hide'] ?? ''),
+            termsShow: self::slugs($props['terms_show'] ?? ''),
+            termsHide: self::slugs($props['terms_hide'] ?? ''),
+            languages: self::languages($props['languages'] ?? ''),
         );
     }
 
@@ -133,8 +156,10 @@ final class PopupSettings
      * @param list<string> $roles the visitor's roles / groups (names or ids), any case
      * @param int|null $menuItem active Joomla menu item id (0 = none); null where there are no
      *                           menu items (WordPress): the menu rules are then ignored
+     * @param Page|null $page what the page shows (content type, categories/tags, language); null
+     *                        ignores the content rules. Unknown values fail a "show" list.
      */
-    public function renderableAt(string $path, int $now, bool $loggedIn = false, array $roles = [], ?int $menuItem = null): bool
+    public function renderableAt(string $path, int $now, bool $loggedIn = false, array $roles = [], ?int $menuItem = null, ?Page $page = null): bool
     {
         if ($this->devices === [] || ($this->end !== null && $this->end <= $now)) {
             return false;
@@ -162,7 +187,43 @@ final class PopupSettings
             }
         }
 
+        if ($page !== null && !$this->showsContent($page)) {
+            return false;
+        }
+
         return $this->urls->allows($path);
+    }
+
+    private function showsContent(Page $page): bool
+    {
+        if ($this->typesShow !== [] && !in_array($page->type, $this->typesShow, true)) {
+            return false;
+        }
+
+        if ($page->type !== null && in_array($page->type, $this->typesHide, true)) {
+            return false;
+        }
+
+        if ($this->termsShow !== [] && array_intersect($page->terms, $this->termsShow) === []) {
+            return false;
+        }
+
+        if (array_intersect($page->terms, $this->termsHide) !== []) {
+            return false;
+        }
+
+        if ($this->languages === []) {
+            return true;
+        }
+
+        // `pt` matches `pt_br` and `pt_pt`; `pt_br` matches only itself.
+        foreach ($this->languages as $language) {
+            if ($page->language !== null && ($page->language === $language || str_starts_with($page->language, $language . '_'))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Modal layouts block the page (showModal); bars and slide-ins leave it usable. */
@@ -174,7 +235,7 @@ final class PopupSettings
     /**
      * Data for the browser runtime. Only behaviour: no content, no secrets.
      *
-     * @return array{key: string, layout: string, modal: bool, trigger: string, delay: int, scroll: int, selector: string, idle: int, event: string, frequency: string, days: int, backdropClose: bool, devices: list<string>, start: int|null, end: int|null, analytics: bool, countries: array{show: list<string>, hide: list<string>}}
+     * @return array{key: string, layout: string, modal: bool, trigger: string, delay: int, scroll: int, selector: string, idle: int, event: string, frequency: string, days: int, backdropClose: bool, devices: list<string>, start: int|null, end: int|null, analytics: bool, countries: array{show: list<string>, hide: list<string>}, priority: int, skipIfShown: bool}
      */
     public function toConfig(): array
     {
@@ -197,6 +258,8 @@ final class PopupSettings
             'end' => $this->end !== null ? $this->end * 1000 : null,
             'analytics' => $this->analytics,
             'countries' => ['show' => $this->countriesShow, 'hide' => $this->countriesHide],
+            'priority' => $this->priority,
+            'skipIfShown' => $this->skipIfShown,
         ];
     }
 
@@ -246,6 +309,27 @@ final class PopupSettings
         $roles = preg_split('/\s*[,\n]+\s*/', strtolower(self::text($value)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         return array_values(array_unique($roles));
+    }
+
+    /**
+     * "post, page" / "Black-Friday 12" → ['post', 'page'] / ['black-friday', '12']: comma, space or
+     * new-line separated, lower-cased; anything that is not a slug is dropped.
+     *
+     * @return list<string>
+     */
+    private static function slugs(mixed $value): array
+    {
+        $parts = preg_split('/[\s,;]+/', strtolower(self::text($value)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return array_values(array_unique(array_filter($parts, static fn(string $s): bool => preg_match('/^[a-z0-9%_.-]+$/', $s) === 1)));
+    }
+
+    /** @return list<string> */
+    private static function languages(mixed $value): array
+    {
+        $parts = preg_split('/[\s,;]+/', self::text($value), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return array_values(array_unique(array_filter(array_map(Page::normaliseLanguage(...), $parts))));
     }
 
     /**

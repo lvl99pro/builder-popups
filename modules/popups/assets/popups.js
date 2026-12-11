@@ -71,6 +71,19 @@ export const scrollReached = (percent, { scrollY, scrollHeight, viewport }) => {
 /** Modal layouts (modal, fullscreen) use showModal(); bars and slide-ins are non-modal. */
 export const isModal = (cfg) => cfg.modal ?? cfg.layout === 'modal';
 
+const priorityOf = (item) => Number(item.popup.cfg.priority) || 0;
+
+/**
+ * Adds a request to the modal queue, kept in priority order: higher first, equal priorities in
+ * arrival order. A popup already waiting is not queued twice (an event may fire many times).
+ */
+export const enqueue = (queue, item) => {
+  if (queue.some((queued) => queued.popup === item.popup)) return queue;
+  const index = queue.findIndex((queued) => priorityOf(queued) < priorityOf(item));
+  queue.splice(index === -1 ? queue.length : index, 0, item);
+  return queue;
+};
+
 /** Desktop exit intent: the pointer leaves the window through the top edge. */
 export const isExitIntent = (event) => event.relatedTarget == null && event.clientY <= 0;
 
@@ -176,7 +189,9 @@ function start() {
   });
 
   let current = null; // the open modal popup, if any
-  const queue = [];
+  const queue = []; // modal requests waiting for the current one to close, by priority
+  const batch = []; // automatic modal requests made at the same moment, opened by priority
+  let modalsShown = 0; // modal popups opened on this page view (for "skip if another opened")
 
   const lastTrigger = new Map(); // key → trigger of the current opening, for close/convert reports
   const emit = (name, popup, extra = {}) => {
@@ -218,7 +233,7 @@ function start() {
       if (current === popup) {
         current = null;
         const next = queue.shift();
-        if (next) open(next.popup, next.trigger);
+        if (next) open(next.popup, next.trigger, null, true);
       }
     });
 
@@ -226,16 +241,31 @@ function start() {
     return dialog;
   };
 
-  const open = (popup, trigger, opener = null) => {
+  const flushBatch = () => {
+    // Array#sort is stable: equal priorities keep the order they asked in.
+    const requests = batch.splice(0).sort((a, b) => priorityOf(b) - priorityOf(a));
+    for (const { popup, trigger } of requests) open(popup, trigger, null, true);
+  };
+
+  const open = (popup, trigger, opener = null, now = false) => {
     const modal = isModal(popup.cfg);
+    const automatic = trigger !== 'click';
     // Never cover YOOtheme's consent banner with an automatic modal: wait for the visitor's choice.
-    if (modal && trigger !== 'click' && consentBannerVisible()) {
+    if (modal && automatic && consentBannerVisible()) {
       whenConsentBannerGone(() => open(popup, trigger, opener));
       return;
     }
-    // One modal at a time: later ones wait for the current one to close.
+    // "Skip if another modal popup already opened on this page": checked again when its turn comes.
+    if (modal && automatic && popup.cfg.skipIfShown && modalsShown > 0 && current !== popup) return;
+    // One modal at a time: later ones wait for the current one to close, by priority.
     if (modal && current && current !== popup) {
-      queue.push({ popup, trigger });
+      enqueue(queue, { popup, trigger });
+      return;
+    }
+    // Automatic modals asking at the same moment (e.g. several "on page load"): highest priority first.
+    if (modal && automatic && !now) {
+      if (!batch.some((request) => request.popup === popup)) batch.push({ popup, trigger });
+      if (batch.length === 1) setTimeout(flushBatch, 0);
       return;
     }
     const dialog = mount(popup);
@@ -244,6 +274,7 @@ function start() {
     popup.opener = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     if (modal) {
       current = popup;
+      modalsShown++;
       dialog.showModal();
       // On touch devices do not focus a text field: the keyboard would cover the popup.
       const focused = document.activeElement;

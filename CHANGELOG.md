@@ -10,6 +10,18 @@ All notable changes to this project are documented here. Versions follow [Semant
   and the admin pages follow the admin's or site's language. Brazilian Portuguese ships; another
   language is one JSON file in `modules/popups/languages/`, in the same format as YOOtheme's own.
   On Joomla the plugin name and options come from `language/*.ini` (en-GB, pt-BR).
+- **Content rules** (Rules tab): show or hide on content types (WordPress post types; Joomla
+  `article`, `category`, `featured` or another component), show or hide for categories and tags
+  (any WordPress taxonomy; Joomla category and tag aliases or ids), and show only in some languages
+  (Polylang, WPML or the site language on WordPress; the active language on Joomla; `pt` matches
+  every Portuguese). Decided on the server for the page being viewed, site-wide popups included,
+  so they stay correct behind a page cache. When the page has no such value (a search page has no
+  content type), a "show" list keeps the popup out.
+- **Priority** for modal popups: when several want to open on the same page, the highest
+  priority opens first and the rest wait their turn in priority order (equal priorities keep
+  their order). **Skip if another modal popup already opened on this page** limits a page view to
+  one modal popup when ticked on all of them. Neither setting changes a popup's key, so existing
+  frequency caps are kept.
 
 ### Changed
 
@@ -21,6 +33,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 - With plugins that rewrite HTML and JavaScript: Autoptimize 3.1.17, LiteSpeed Cache 7.9.4
   (including "delay JS") and W3 Total Cache 2.11.1, all e2e checks passing with each.
+- Form Bridge on Joomla: a real Convert Forms form sent through the Forms plugin opens the popup
+  listening for `bfforms:sent`.
 
 ## [0.1.0] - 2026-12-11
 

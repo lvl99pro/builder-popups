@@ -52,6 +52,12 @@ function popupsSourceStrings(): array
         $strings[] = popupsLiterals($literal)[0];
     }
 
+    // Per-CMS texts: `? 'Joomla text'` / `: 'WordPress text',` on their own lines.
+    preg_match_all("/^\\s*[?:] ('(?:[^'\\\\]|\\\\.)*'),?$/m", $element, $m);
+    foreach ($m[1] as $literal) {
+        $strings[] = popupsLiterals($literal)[0];
+    }
+
     // Option texts: `'Visible text' => 'value',` (keys starting with a capital letter).
     preg_match_all("/^\\s*('[A-Z](?:[^'\\\\]|\\\\.)*') => '[a-z-]+',$/m", $element, $m);
     foreach ($m[1] as $literal) {

@@ -57,6 +57,21 @@ $scenarios = [
         $headline('E2E-CONVERT-CONTENT'),
         $html('<button type="button" data-popups-convert data-popups-close class="convert">Yes please</button>'),
     ])],
+    'priority' => [$host,
+        $popup(['title' => 'Low', 'trigger' => 'load', 'popup_key' => 'prio-low'] + $always, [$headline('E2E-LOW')]),
+        $popup(['title' => 'High', 'trigger' => 'load', 'popup_key' => 'prio-high', 'priority' => 10] + $always, [$headline('E2E-HIGH')]),
+        $popup(['title' => 'Skipped', 'trigger' => 'load', 'popup_key' => 'prio-skip', 'priority' => 5, 'skip_if_shown' => true] + $always, [$headline('E2E-SKIPPED')]),
+    ],
+    // Content rules (0.2): an article in "Uncategorised" (alias uncategorised, id 2), site in en-GB.
+    'content' => [$host, ...[
+        $popup(['title' => 'CT type yes', 'trigger' => 'click', 'popup_key' => 'ct-type-yes', 'types_show' => 'article, product'], [$headline('CT')]),
+        $popup(['title' => 'CT type no', 'trigger' => 'click', 'popup_key' => 'ct-type-no', 'types_show' => 'popups-e2e-none'], [$headline('CT')]),
+        $popup(['title' => 'CT type hide', 'trigger' => 'click', 'popup_key' => 'ct-type-hide', 'types_hide' => 'article'], [$headline('CT')]),
+        $popup(['title' => 'CT term yes', 'trigger' => 'click', 'popup_key' => 'ct-term-yes', 'terms_show' => 'other, uncategorised'], [$headline('CT')]),
+        $popup(['title' => 'CT term hide', 'trigger' => 'click', 'popup_key' => 'ct-term-hide', 'terms_hide' => 'uncategorised'], [$headline('CT')]),
+        $popup(['title' => 'CT lang yes', 'trigger' => 'click', 'popup_key' => 'ct-lang-yes', 'languages' => 'en'], [$headline('CT')]),
+        $popup(['title' => 'CT lang no', 'trigger' => 'click', 'popup_key' => 'ct-lang-no', 'languages' => 'pt, zz'], [$headline('CT')]),
+    ]],
     'queue' => [$host,
         $popup(['title' => 'First', 'trigger' => 'load', 'popup_key' => 'first'] + $always, [
             $headline('E2E-FIRST'),
@@ -124,6 +139,9 @@ $siteWide = $layout([
     $popup(['title' => 'Site expired', 'popup_key' => 'site-expired', 'end' => '2020-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-EXPIRED')]),
     $popup(['title' => 'Site future', 'popup_key' => 'site-future', 'start' => '2099-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-FUTURE')]),
     $popup(['title' => 'Site hidden', 'popup_key' => 'site-hidden', 'hide_on' => '*/popups-e2e-site-b*'] + $only('popups-e2e-site-'), [$headline('E2E-SITE-HIDDEN')]),
+    // Content rules evaluated for the page being viewed, not for the Site-wide article.
+    $popup(['title' => 'Site type', 'trigger' => 'click', 'popup_key' => 'site-type', 'types_show' => 'article'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-TYPE')]),
+    $popup(['title' => 'Site type no', 'trigger' => 'click', 'popup_key' => 'site-type-no', 'types_show' => 'category'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-TYPE-NO')]),
 ]);
 
 $delete = $db->prepare("DELETE FROM {$p}content WHERE alias = ?");
@@ -157,6 +175,37 @@ foreach ($scenarios as $slug => $elements) {
 }
 
 $upsert('popups-site-wide', 'Site-wide popups', $siteWide, 0);
+
+// Optional, Form Bridge end to end (tests/e2e/run.sh form-bridge): copies the real bridged form
+// from the Forms plugin's own test article (`bridge-cf-test`, a Convert Forms binding signed by the
+// Forms plugin) next to a popup opened by its `bfforms:sent` event. Skipped when that article is
+// not there; removed by `cleanup` either way.
+$findForm = static function (mixed $node) use (&$findForm): ?array {
+    if (!is_array($node)) {
+        return null;
+    }
+    if (($node['type'] ?? null) === 'bfforms_form') {
+        return $node;
+    }
+    foreach ($node['children'] ?? [] as $child) {
+        if ($found = $findForm($child)) {
+            return $found;
+        }
+    }
+
+    return null;
+};
+$bridgeRow = $db->query("SELECT `fulltext` FROM {$p}content WHERE alias = 'bridge-cf-test' AND state = 1 ORDER BY id LIMIT 1")->fetch_row();
+$bridgeForm = $bridgeRow && preg_match('/<!--\s*(\{.*\})\s*-->/s', (string) $bridgeRow[0], $m) ? $findForm(json_decode($m[1], true)) : null;
+
+if ($bridgeForm !== null || $mode === 'cleanup') {
+    $upsert('popups-e2e-form-bridge', 'Popups e2e Form Bridge (real)', $layout([
+        $host,
+        ...($bridgeForm !== null ? [$bridgeForm] : []),
+        $popup(['title' => 'Form sent', 'trigger' => 'event', 'event' => 'bfforms:sent', 'selector' => '[data-bfforms-key]'] + $always, [$headline('E2E-FORM-SENT')]),
+    ]), 1);
+    $urls['formBridge'] = '/index.php/component/content/article/popups-e2e-form-bridge?catid=2';
+}
 
 // Menu item rules (Joomla only): a menu of its own ("popups-e2e", shown by no module, so the shared
 // sandbox's navigation never changes) with one item for the "menu" article. Nested set: the item

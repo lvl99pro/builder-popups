@@ -88,6 +88,43 @@ $pages['convert'] = $upsert('popups-e2e-convert', 'Popups e2e Convert', $page([
     ]),
 ]));
 
+// Priority: three load popups asking at once. "High" (10) opens first although it comes second
+// on the page, "Skipped" (5, skip if another opened) never opens, "Low" (0) opens after "High".
+$pages['priority'] = $upsert('popups-e2e-priority', 'Popups e2e Priority', $page([
+    $host,
+    $popup(['title' => 'Low', 'trigger' => 'load', 'frequency' => 'always', 'popup_key' => 'prio-low'], [$headline('E2E-LOW')]),
+    $popup(['title' => 'High', 'trigger' => 'load', 'frequency' => 'always', 'popup_key' => 'prio-high', 'priority' => 10], [$headline('E2E-HIGH')]),
+    $popup(['title' => 'Skipped', 'trigger' => 'load', 'frequency' => 'always', 'popup_key' => 'prio-skip', 'priority' => 5, 'skip_if_shown' => true], [$headline('E2E-SKIPPED')]),
+]));
+
+// Content rules (0.2): a post (not a page) in its own category, so type and term rules have
+// something to match. Click popups only: the check is which ones the server rendered.
+$category = term_exists('popups-e2e-cat', 'category') ?: wp_insert_term('Popups e2e', 'category', ['slug' => 'popups-e2e-cat']);
+$existingPost = get_page_by_path('popups-e2e-content', OBJECT, 'post');
+$contentPost = wp_insert_post([
+    'ID' => $existingPost->ID ?? 0,
+    'post_type' => 'post',
+    'post_name' => 'popups-e2e-content',
+    'post_title' => 'Popups e2e Content rules',
+    'post_status' => 'publish',
+    'post_content' => wp_slash($page([$host, ...[
+        $popup(['title' => 'CT type yes', 'trigger' => 'click', 'popup_key' => 'ct-type-yes', 'types_show' => 'post, product'], [$headline('CT')]),
+        $popup(['title' => 'CT type no', 'trigger' => 'click', 'popup_key' => 'ct-type-no', 'types_show' => 'popups-e2e-none'], [$headline('CT')]),
+        $popup(['title' => 'CT type hide', 'trigger' => 'click', 'popup_key' => 'ct-type-hide', 'types_hide' => 'post'], [$headline('CT')]),
+        $popup(['title' => 'CT term yes', 'trigger' => 'click', 'popup_key' => 'ct-term-yes', 'terms_show' => 'other, popups-e2e-cat'], [$headline('CT')]),
+        $popup(['title' => 'CT term hide', 'trigger' => 'click', 'popup_key' => 'ct-term-hide', 'terms_hide' => 'popups-e2e-cat'], [$headline('CT')]),
+        $popup(['title' => 'CT lang yes', 'trigger' => 'click', 'popup_key' => 'ct-lang-yes', 'languages' => 'en'], [$headline('CT')]),
+        $popup(['title' => 'CT lang no', 'trigger' => 'click', 'popup_key' => 'ct-lang-no', 'languages' => 'pt, zz'], [$headline('CT')]),
+    ]])),
+    'post_category' => [(int) $category['term_id']],
+], true);
+if (is_wp_error($contentPost)) {
+    fwrite(STDERR, $contentPost->get_error_message() . "\n");
+    exit(1);
+}
+update_post_meta($contentPost, '_wp_page_template', 'default');
+$pages['content'] = $contentPost;
+
 // Two load popups: the second waits until the first closes; the nested popup is never rendered.
 $pages['queue'] = $upsert('popups-e2e-queue', 'Popups e2e Queue', $page([
     $host,
@@ -193,6 +230,9 @@ wp_update_post([
         $popup(['title' => 'Site expired', 'popup_key' => 'site-expired', 'end' => '2020-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-EXPIRED')]),
         $popup(['title' => 'Site future', 'popup_key' => 'site-future', 'start' => '2099-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-FUTURE')]),
         $popup(['title' => 'Site hidden', 'popup_key' => 'site-hidden', 'hide_on' => '/popups-e2e-site-b*'] + $only('popups-e2e-site-'), [$headline('E2E-SITE-HIDDEN')]),
+        // Content rules evaluated for the page being viewed, not for the Site-wide page.
+        $popup(['title' => 'Site type', 'trigger' => 'click', 'popup_key' => 'site-type', 'types_show' => 'page'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-TYPE')]),
+        $popup(['title' => 'Site type no', 'trigger' => 'click', 'popup_key' => 'site-type-no', 'types_show' => 'post'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-TYPE-NO')]),
     ])),
 ]);
 
