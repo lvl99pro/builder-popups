@@ -7,7 +7,7 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 - **Licence:** MIT (GPL-compatible, so it can be combined with WordPress and Joomla). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
-## Status — M0–M5: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, analytics, audience, country)
+## Status — 0.3: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, rules, analytics, A/B tests)
 
 | Works | Not yet |
 |---|---|
@@ -33,6 +33,10 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 | **Translations** (0.2): builder labels, site and admin strings in Brazilian Portuguese; one JSON file per locale in `modules/popups/languages/`, the same format as YOOtheme's | |
 | **Uninstall** (0.2): the Site-wide popups page / article goes to the trash (recoverable), the WordPress option is deleted | |
 | **Form Bridge** end to end (2026-12-11): a real bridged form sends, `bfforms:sent` opens the popup (`tests/e2e/run.sh form-bridge`, 7/7): Contact Form 7 on WordPress, Convert Forms 5.2.7 on Joomla | |
+| **Links to popups** (0.3): any link to `#key` opens the popup: a link field (Button element checked), a menu-style `uk-scroll` link (YOOtheme's `uk-scroll` on menu links no longer scrolls to the top), the full URL of the same page; `page#key` opens it on arrival. The customizer card shows the link to copy | A popup picker inside YOOtheme's link field: needs an internal, undocumented customizer API |
+| **Google-safe on phones** (0.3, modal and fullscreen): an automatic opening on a phone shows as a non-modal bottom bar (at most 35 % of the screen); opened by a click or a link it keeps its layout | |
+| **A/B tests** (0.3): popups with the same test name are variations; each visitor gets one (by weight, kept with functional consent, else for the session); analytics events carry `popup_test` | Statistics: compare the variations in the analytics tool; no built-in report |
+| **Traffic source** (0.3): show / hide for `utm_*`, `gclid`, `fbclid`, `msclkid`, `ttclid`, `ref` or `referrer` (subdomains included), `*` wildcard; decided in the browser and kept for the session, so it is cache-safe | |
 | **Joomla 6.2** (M4): the same e2e checks pass (75/75 with M5 and menu items, 2026-12-11), also with the core page cache (`plg_system_cache`) on; admin page → customizer opens the builder on the site-wide article | |
 
 ## Before pushing
@@ -94,8 +98,13 @@ To build from source instead: `bin/build.sh all <version>` writes both zips to `
   dialog is then appended to `<body>`.
 - `script[type="application/json"][data-popups-config]` carries behaviour only (no content).
 - Inside a popup: `[data-popups-close]` closes it, `[data-popups-convert]` records a conversion.
-- Anywhere on the page: `a[href="#<key>"]` or `[data-popups-open="<key>"]` opens it. The key is
+- Anywhere on the page: a link to `#<key>` (also `/this-page#<key>` or the page's full URL) or
+  `[data-popups-open="<key>"]` opens it; `/page#<key>` opens it when that page loads. The key is
   `popups-<slug>` when "Popup key" is set in the Advanced tab, otherwise a hash of label + settings.
+- Events carry `detail.key`, plus `detail.test` for a popup in an A/B test. In Google-safe mode
+  the dialog gets the class `popups-dialog--safe`.
+- Browser storage (functional): `popups:ab:<test>` (the visitor's A/B number, local with consent,
+  else session) and `popups:source` (the visit's traffic source, session).
 
 ---
 

@@ -220,3 +220,80 @@ test('enqueue keeps the modal queue in priority order, ties in arrival order, no
   enqueue(queue, f);
   assert.deepEqual(queue.map((q) => q.popup.cfg.key), ['b', 'd', 'a', 'c', 'f', 'e']);
 });
+
+import { isManual, keyFromHref, mobileSafe, pickVariant, sourceAllowed, sourceMatches, trafficSource } from '../../modules/popups/assets/popups.js';
+
+test('keyFromHref: only links to this page open a popup', () => {
+  const here = 'https://example.com/shop/?p=2#top';
+  assert.equal(keyFromHref('#popups-offer', here), 'popups-offer');
+  assert.equal(keyFromHref('/shop/#popups-offer', here), 'popups-offer');
+  assert.equal(keyFromHref('https://example.com/shop/#popups-offer', here), 'popups-offer');
+  assert.equal(keyFromHref('/other/#popups-offer', here), null, 'another page: the browser follows the link');
+  assert.equal(keyFromHref('https://evil.test/shop/#popups-offer', here), null);
+  assert.equal(keyFromHref('#', here), null);
+  assert.equal(keyFromHref('/shop/', here), null);
+  assert.equal(keyFromHref(null, here), null);
+});
+
+test('mobileSafe: automatic modal openings on phones only', () => {
+  const cfg = { mobileSafe: true, layout: 'modal', modal: true };
+  assert.equal(mobileSafe(cfg, { width: 390, trigger: 'delay' }), true);
+  assert.equal(mobileSafe(cfg, { width: 390, trigger: 'click' }), false, 'the visitor asked for it');
+  assert.equal(mobileSafe(cfg, { width: 390, trigger: 'link' }), false);
+  assert.equal(mobileSafe(cfg, { width: 800, trigger: 'delay' }), false, 'tablet keeps the modal');
+  assert.equal(mobileSafe({ ...cfg, mobileSafe: false }, { width: 390, trigger: 'delay' }), false);
+  assert.equal(mobileSafe({ mobileSafe: true, layout: 'bar-bottom', modal: false }, { width: 390, trigger: 'delay' }), false);
+  assert.equal(isManual('link') && isManual('click') && !isManual('load'), true);
+});
+
+test('pickVariant: sticky, order-independent and weighted', () => {
+  const a = { key: 'popups-a', weight: 1 };
+  const b = { key: 'popups-b', weight: 1 };
+  assert.equal(pickVariant([a, b], 0.2), 'popups-a');
+  assert.equal(pickVariant([b, a], 0.2), 'popups-a', 'page order does not matter');
+  assert.equal(pickVariant([a, b], 0.7), 'popups-b');
+  // 3:1 → a gets [0, 0.75).
+  assert.equal(pickVariant([{ ...a, weight: 3 }, b], 0.74), 'popups-a');
+  assert.equal(pickVariant([{ ...a, weight: 3 }, b], 0.76), 'popups-b');
+  assert.equal(pickVariant([a, b], 1), 'popups-b', 'clamped below 1');
+  assert.equal(pickVariant([{ key: 'x', weight: 0 }], 0.5), 'x');
+  assert.equal(pickVariant([], 0.5), null);
+  const counts = { 'popups-a': 0, 'popups-b': 0 };
+  for (let i = 0; i < 1000; i++) counts[pickVariant([a, b], i / 1000)]++;
+  assert.deepEqual(counts, { 'popups-a': 500, 'popups-b': 500 });
+});
+
+test('trafficSource: campaign parameters and external referrer start a visit, other pages keep it', () => {
+  const landing = trafficSource({ search: '?UTM_Source=Newsletter&utm_campaign=BF&page=2', referrer: 'https://mail.example.org/x', host: 'shop.test' });
+  assert.deepEqual(landing, { params: { utm_source: 'newsletter', utm_campaign: 'bf' }, referrer: 'mail.example.org' });
+  const inner = trafficSource({ search: '?page=3', referrer: 'https://shop.test/a', host: 'shop.test' }, landing);
+  assert.deepEqual(inner, landing, 'browsing the site keeps the source');
+  const google = trafficSource({ search: '', referrer: 'https://www.google.com/', host: 'shop.test' }, landing);
+  assert.deepEqual(google, { params: {}, referrer: 'www.google.com' }, 'a new external arrival replaces it');
+  assert.deepEqual(trafficSource({}, null), { params: {}, referrer: null });
+});
+
+test('sourceAllowed: rules with wildcards, referrer subdomains, hide wins, missing values', () => {
+  const source = { params: { utm_source: 'newsletter', utm_campaign: 'bf-2026' }, referrer: 'www.google.com' };
+  assert.equal(sourceMatches(['utm_campaign', 'bf-*'], source), true);
+  assert.equal(sourceMatches(['utm_source', '*'], source), true);
+  assert.equal(sourceMatches(['utm_medium', '*'], source), false);
+  assert.equal(sourceMatches(['referrer', 'google.com'], source), true, 'subdomain');
+  assert.equal(sourceMatches(['referrer', 'oogle.com'], source), false);
+  assert.equal(sourceMatches(['referrer', 'google.*'], { referrer: 'google.de' }), true);
+  assert.equal(sourceMatches(['utm_source', 'news.letter'], source), false, 'dots are literal');
+  assert.equal(sourceAllowed({}, source), true);
+  assert.equal(sourceAllowed({ sources: { show: [['utm_source', 'ads'], ['referrer', 'google.com']], hide: [] } }, source), true);
+  assert.equal(sourceAllowed({ sources: { show: [['utm_source', 'ads']], hide: [] } }, source), false);
+  assert.equal(sourceAllowed({ sources: { show: [['utm_source', 'newsletter']], hide: [['referrer', 'google.com']] } }, source), false);
+  assert.equal(sourceAllowed({ sources: { show: [], hide: [['gclid', '*']] } }, source), true, 'missing value passes hide');
+});
+
+test('sendAnalytics adds the A/B test name only when there is one', () => {
+  const calls = [];
+  sendAnalytics({ gtag: (...args) => calls.push(args) }, 'open', { key: 'popups-a', trigger: 'load', test: 'offer' });
+  assert.deepEqual(calls[0], ['event', 'popups_open', { popup_key: 'popups-a', popup_trigger: 'load', popup_test: 'offer' }]);
+  const paq = [];
+  sendAnalytics({ _paq: paq }, 'open', { key: 'popups-a', test: 'offer' });
+  assert.deepEqual(paq[0], ['trackEvent', 'Popups: offer', 'open', 'popups-a']);
+});
