@@ -1,10 +1,10 @@
 # Builder Popups for YOOtheme Pro
 
 Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
-triggers, frequency caps and accessible defaults. Everything open source (GPL-2.0-or-later).
+triggers, frequency caps and accessible defaults. Open source (MIT).
 
 - **Status:** 0.1.0-dev, not released yet. WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.1+.
-- **Licence:** GPL-2.0-or-later. YOOtheme Pro is not included; see `NOTICE`.
+- **Licence:** MIT (GPL-compatible, so it can be combined with WordPress and Joomla). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
 ## Status — M0–M5: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, analytics, audience, country)

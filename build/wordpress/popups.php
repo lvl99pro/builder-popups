@@ -3,7 +3,8 @@
  * Plugin Name: Builder Popups for YOOtheme Pro
  * Description: Popups whose content is a YOOtheme Pro builder layout, shown in a native dialog with triggers and frequency caps.
  * Version: {{VERSION}}
- * License: GPL-2.0-or-later
+ * License: MIT
+ * License URI: https://opensource.org/license/mit
  * Text Domain: popups
  * Requires at least: 6.4
  * Requires PHP: 8.1
