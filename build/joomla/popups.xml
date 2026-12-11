@@ -5,8 +5,10 @@
     <description>PLG_SYSTEM_POPUPS_XML_DESCRIPTION</description>
     <creationDate>{{DATE}}</creationDate>
     <license>MIT</license>
+    <scriptfile>script.php</scriptfile>
     <files>
         <filename plugin="popups">popups.php</filename>
+        <filename>script.php</filename>
         <folder>modules</folder>
         <folder>vendor</folder>
         <folder>language</folder>

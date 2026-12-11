@@ -6,6 +6,8 @@ parameters:
         - modules/popups/elements/popups_popup/element.php
         - modules/popups-wordpress
         - modules/popups-joomla
+        - build/wordpress/uninstall.php
+        - build/joomla/script.php
     stubFiles:
         - stubs/yootheme.stub
         - stubs/wordpress.stub

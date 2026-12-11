@@ -19,6 +19,17 @@ function get_option(string $option, mixed $default = false): mixed {}
 function update_option(string $option, mixed $value, ?bool $autoload = null): bool {}
 /** @return WP_Post|array<string, mixed>|null */
 function get_post(int|WP_Post|null $post = null): WP_Post|array|null {}
+function get_post_type(int|WP_Post|null $post = null): string|false {}
+function wp_trash_post(int $post_id = 0): WP_Post|false|null {}
+function delete_option(string $option): bool {}
+function is_multisite(): bool {}
+/**
+ * @param array<string, mixed> $args
+ * @return array<int, int|string>
+ */
+function get_sites(array $args = []): array {}
+function switch_to_blog(int $new_blog_id, bool $deprecated = false): bool {}
+function restore_current_blog(): bool {}
 /**
  * @param array<string, mixed> $postarr
  * @return int|WP_Error
