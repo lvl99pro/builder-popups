@@ -1,0 +1,174 @@
+<?php
+
+/**
+ * e2e fixtures, run inside the WordPress sandbox with: wp eval-file fixtures.php
+ * Creates one page per scenario (idempotent by slug) and prints {scenario: url} as JSON.
+ * No strict_types declaration: WP-CLI's eval-file command does not allow it here.
+ */
+
+$upsert = static function (string $slug, string $title, string $content): int {
+    $existing = get_page_by_path($slug, OBJECT, 'page');
+    $data = [
+        'post_type' => 'page',
+        'post_name' => $slug,
+        'post_title' => $title,
+        'post_status' => 'publish',
+        'post_content' => wp_slash($content),
+    ];
+
+    if ($existing) {
+        $data['ID'] = $existing->ID;
+    }
+
+    $id = wp_insert_post($data, true);
+
+    if (is_wp_error($id)) {
+        fwrite(STDERR, "insert failed for {$slug}: " . $id->get_error_message() . "\n");
+        exit(1);
+    }
+
+    return (int) $id;
+};
+
+$node = static fn(string $type, array $props = [], array $children = []): array
+    => array_filter(['type' => $type, 'props' => (object) $props, 'children' => $children], static fn($v) => $v !== []);
+
+$popup = static fn(array $props, array $elements): array => $node('popups_popup', $props, [
+    $node('row', [], [$node('column', [], $elements)]),
+]);
+
+$headline = static fn(string $text): array => $node('headline', ['content' => $text, 'title_element' => 'h2']);
+$html = static fn(string $markup): array => $node('html', ['content' => $markup]);
+
+$page = static fn(array $elements): string => '<!-- ' . wp_json_encode(
+    $node('layout', [], [
+        $node('section', ['style' => 'default'], [
+            $node('row', [], [$node('column', [], $elements)]),
+        ]),
+    ]),
+) . ' -->';
+
+$host = $headline('Host page content');
+$pages = [];
+
+// Delay trigger, once per session; content includes a text field and an image (lazy via <template>).
+$pages['delay'] = $upsert('popups-e2e-delay', 'Popups e2e Delay', $page([
+    $host,
+    $popup(['title' => 'Newsletter offer', 'trigger' => 'delay', 'delay' => 1, 'frequency' => 'session'], [
+        $headline('E2E-DELAY-CONTENT'),
+        $html('<input type="email" class="uk-input" aria-label="Email"><img src="/e2e-lazy-probe.png" alt="">'),
+        $node('button', [], [$node('button_item', ['content' => 'Subscribe', 'link' => '#subscribe'])]),
+    ]),
+]));
+
+// Click trigger: CSS selector, a #key link and a data-popups-open button.
+$pages['click'] = $upsert('popups-e2e-click', 'Popups e2e Click', $page([
+    $host,
+    $html('<button type="button" class="open-offer uk-button uk-button-primary">Open offer</button> <a href="#popups-offer" class="key-link">Key link</a> <button type="button" data-popups-open="popups-offer" class="data-open">Data open</button>'),
+    $popup(['title' => 'Click offer', 'trigger' => 'click', 'selector' => '.open-offer', 'popup_key' => 'offer'], [
+        $headline('E2E-CLICK-CONTENT'),
+    ]),
+]));
+
+// Bottom bar on load, no backdrop, page stays usable.
+$pages['bar'] = $upsert('popups-e2e-bar', 'Popups e2e Bar', $page([
+    $host,
+    $html('<button type="button" class="page-button">Page button</button>'),
+    $popup(['title' => 'Cookie-free notice', 'layout' => 'bar-bottom', 'trigger' => 'load', 'frequency' => 'always'], [
+        $headline('E2E-BAR-CONTENT'),
+    ]),
+]));
+
+// Conversion: a button with data-popups-convert stops an "always" popup for good.
+$pages['convert'] = $upsert('popups-e2e-convert', 'Popups e2e Convert', $page([
+    $host,
+    $popup(['title' => 'Convert offer', 'trigger' => 'load', 'frequency' => 'always'], [
+        $headline('E2E-CONVERT-CONTENT'),
+        $html('<button type="button" data-popups-convert data-popups-close class="convert">Yes please</button>'),
+    ]),
+]));
+
+// Two load popups: the second waits until the first closes; the nested popup is never rendered.
+$pages['queue'] = $upsert('popups-e2e-queue', 'Popups e2e Queue', $page([
+    $host,
+    $popup(['title' => 'First', 'trigger' => 'load', 'frequency' => 'always', 'popup_key' => 'first'], [
+        $headline('E2E-FIRST'),
+        $popup(['title' => 'Nested', 'trigger' => 'load', 'frequency' => 'always', 'popup_key' => 'nested'], [
+            $headline('E2E-NESTED'),
+        ]),
+    ]),
+    $popup(['title' => 'Second', 'trigger' => 'load', 'frequency' => 'always', 'popup_key' => 'second'], [
+        $headline('E2E-SECOND'),
+    ]),
+]));
+
+// Page without popups: no assets may load.
+$pages['none'] = $upsert('popups-e2e-none', 'Popups e2e None', $page([$host]));
+
+// --- M3 triggers and layouts -------------------------------------------------------------------
+$always = ['frequency' => 'always'];
+
+$pages['exit'] = $upsert('popups-e2e-exit', 'Popups e2e Exit', $page([
+    $host,
+    $popup(['title' => 'Exit offer', 'trigger' => 'exit'] + $always, [$headline('E2E-EXIT')]),
+]));
+
+$pages['visible'] = $upsert('popups-e2e-visible', 'Popups e2e Visible', $page([
+    $host,
+    $html('<div style="height: 2500px">spacer</div><div id="offer-anchor">Anchor</div><div style="height: 600px"></div>'),
+    $popup(['title' => 'Visible offer', 'trigger' => 'visible', 'selector' => '#offer-anchor'] + $always, [$headline('E2E-VISIBLE')]),
+]));
+
+$pages['idle'] = $upsert('popups-e2e-idle', 'Popups e2e Idle', $page([
+    $host,
+    $popup(['title' => 'Idle offer', 'trigger' => 'idle', 'idle' => 2] + $always, [$headline('E2E-IDLE')]),
+]));
+
+$pages['event'] = $upsert('popups-e2e-event', 'Popups e2e Event', $page([
+    $host,
+    $html('<form class="wpcf7-form"><button type="button">Send</button></form><form class="other-form"></form>'),
+    $popup(['title' => 'Thanks', 'trigger' => 'event', 'event' => 'wpcf7mailsent', 'selector' => '.wpcf7-form'] + $always, [$headline('E2E-EVENT')]),
+]));
+
+$pages['scroll'] = $upsert('popups-e2e-scroll', 'Popups e2e Scroll', $page([
+    $host,
+    $html('<div style="height: 3000px">tall content</div>'),
+    $popup(['title' => 'Scroll offer', 'trigger' => 'scroll', 'scroll' => 50] + $always, [$headline('E2E-SCROLL')]),
+]));
+
+// Form Bridge contract (forms/modules/bfforms/assets/js/bfforms.js): bfforms:sent bubbles from the
+// <form data-bfforms-key>; the test dispatches it the same way.
+$pages['bfforms'] = $upsert('popups-e2e-bfforms', 'Popups e2e Form Bridge', $page([
+    $host,
+    $html('<form class="el-form" data-bfforms-key="contact"><button type="submit">Send</button></form>'),
+    $popup(['title' => 'Form thanks', 'trigger' => 'event', 'event' => 'bfforms:sent', 'selector' => '[data-bfforms-key]'] + $always, [$headline('E2E-BFFORMS')]),
+]));
+
+$pages['layouts'] = $upsert('popups-e2e-layouts', 'Popups e2e Layouts', $page([
+    $host,
+    $html('<button type="button" class="page-button">Page button</button> <a href="#popups-full" class="open-full">Full</a>'),
+    $popup(['title' => 'Slide offer', 'layout' => 'slide-in-right', 'trigger' => 'load', 'popup_key' => 'slide'] + $always, [$headline('E2E-SLIDE')]),
+    $popup(['title' => 'Full offer', 'layout' => 'fullscreen', 'trigger' => 'click', 'popup_key' => 'full'], [$headline('E2E-FULL')]),
+]));
+
+// --- Site-wide popups (M2). Every popup is limited to /popups-e2e-site-* so the shared sandbox's
+// other pages never see them.
+$pages['siteA'] = $upsert('popups-e2e-site-a', 'Popups e2e Site A', $page([$host]));
+$pages['siteB'] = $upsert('popups-e2e-site-b', 'Popups e2e Site B', $page([$host]));
+
+$site = (new Popups\WordPress\SitePage())->ensure();
+$only = static fn(string $slug): array => ['show_on' => "/{$slug}*", 'trigger' => 'load', 'frequency' => 'always'];
+
+wp_update_post([
+    'ID' => $site->ID,
+    'post_content' => wp_slash($page([
+        $headline('Ignored: not a popup'),
+        $popup(['title' => 'Site promo', 'popup_key' => 'site-a'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-A')]),
+        $popup(['title' => 'Site mobile only', 'popup_key' => 'site-mobile', 'device_desktop' => false, 'device_tablet' => false] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-MOBILE')]),
+        $popup(['title' => 'Site expired', 'popup_key' => 'site-expired', 'end' => '2020-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-EXPIRED')]),
+        $popup(['title' => 'Site future', 'popup_key' => 'site-future', 'start' => '2099-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-FUTURE')]),
+        $popup(['title' => 'Site hidden', 'popup_key' => 'site-hidden', 'hide_on' => '/popups-e2e-site-b*'] + $only('popups-e2e-site-'), [$headline('E2E-SITE-HIDDEN')]),
+    ])),
+]);
+
+echo wp_json_encode(array_map(static fn(int $id): string => (string) get_permalink($id), $pages)) . "\n";

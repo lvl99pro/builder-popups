@@ -1,0 +1,84 @@
+# e2e checks
+
+Browser checks run with `playwright-cli run-code` against the local WordPress sandbox
+(`../page-builder/sandbox`, http://localhost:8080). Headless, own session `popups-e2e`,
+scoped to this repository by `.playwright/`.
+
+```bash
+# 1. build and copy the plugin into the sandbox, then activate it
+bin/build.sh wordpress 0.1.0-dev
+cid=$(docker compose -p yootheme-lab -f ../page-builder/sandbox/docker-compose.yml ps -q wordpress)
+docker cp dist/wordpress/popups "$cid":/var/www/html/wp-content/plugins/popups
+docker exec "$cid" chown -R www-data:www-data /var/www/html/wp-content/plugins/popups
+docker compose -p yootheme-lab -f ../page-builder/sandbox/docker-compose.yml --profile tools \
+  run --rm -T wp-cli wp plugin activate popups
+
+# 2. fixtures (pages popups-e2e-*); the wp-cli container only shares /var/www/html
+docker cp tests/e2e/fixtures.php "$cid":/var/www/html/popups-fixtures.php
+docker compose -p yootheme-lab -f ../page-builder/sandbox/docker-compose.yml --profile tools \
+  run --rm -T wp-cli wp eval-file /var/www/html/popups-fixtures.php
+docker exec "$cid" rm -f /var/www/html/popups-fixtures.php
+
+# 3. run
+tests/e2e/run.sh
+```
+
+## Against Joomla (http://localhost:8090)
+
+The same checks run on Joomla with a URL map: `joomla-fixtures.php` creates one article per
+scenario (alias `popups-e2e-*`, builder JSON in `fulltext`, plain mysqli) plus the unpublished
+`popups-site-wide` article, and prints `{scenario: path}`.
+
+```bash
+bin/build.sh joomla 0.1.0-dev
+sandbox=../page-builder/sandbox
+jc=$(docker compose -p yootheme-lab -f $sandbox/docker-compose.yml ps -q joomla)
+docker cp dist/popups-joomla-0.1.0-dev.zip "$jc":/var/www/html/tmp/popups-joomla.zip
+docker compose -p yootheme-lab -f $sandbox/docker-compose.yml exec -T -u www-data joomla \
+  php cli/joomla.php extension:install --path=tmp/popups-joomla.zip
+# first install only: enable the plugin
+docker compose -p yootheme-lab -f $sandbox/docker-compose.yml exec -T joomla-db mariadb -uapp -papp-local joomla \
+  -e "UPDATE joom_extensions SET enabled=1 WHERE type='plugin' AND folder='system' AND element='popups'"
+docker cp tests/e2e/joomla-fixtures.php "$jc":/tmp/popups-joomla-fixtures.php
+docker exec "$jc" php /tmp/popups-joomla-fixtures.php reset > /tmp/popups-joomla-urls.json
+POPUPS_E2E_BASE=http://localhost:8090 POPUPS_E2E_URLS=/tmp/popups-joomla-urls.json tests/e2e/run.sh
+# remove the fixture articles (and the site-wide article) with: ... php /tmp/popups-joomla-fixtures.php cleanup
+```
+
+Joomla's URL rules see paths like `/index.php/component/content/article/popups-e2e-site-a`, so
+the Joomla fixtures use `*/popups-e2e-site-a*` patterns.
+
+## Against a static export (Bifrost)
+
+Install `../exporter/connectors/wordpress/static-export-connector` in the sandbox, generate a
+token (`wp static-export token generate`), export with
+`../exporter/engine/bin/exporter export --origin http://localhost:8080 --public-url http://localhost:8099 --out <dir> --worker-dir none`,
+serve `<dir>/site` on 127.0.0.1:8099 (`python3 -m http.server`), then:
+
+```bash
+POPUPS_E2E_BASE=http://localhost:8099 POPUPS_E2E_STATIC=1 tests/e2e/run.sh
+```
+
+Static mode only changes the asset check: the exporter strips `?ver=` (its rule R6). Afterwards
+revoke the token and `wp plugin uninstall static-export-connector`.
+
+## Coverage and gaps
+
+Covered (56 checks): inert template, delay/click/load triggers, `#key` and `data-popups-open`
+openers, modal vs bar, focus in / focus return / bar keeps focus, Esc, close button, backdrop,
+session cap, conversion, one-modal queue, popup-in-popup removed, zero assets without popups,
+versioned assets, waiting for the consent banner (fake with consent.js's contract), site-wide
+popups (URL show/hide, past end date, mobile-only, future start, non-popup elements ignored),
+M3: exit intent (top edge, not in the first 2 s, not through a side), element visible, inactivity
+(activity resets it), page event with selector filter, slide-in position and focus, fullscreen.
+
+The fixtures limit every site-wide popup to the `popups-e2e-site-*` pages: the sandbox is shared,
+other pages must never see them. Results 2026-12-11: WordPress 56/56, Joomla 6.2 56/56.
+
+Checked once by hand with touch emulation (2026-12-11), not in the suite: exit intent by fast
+scroll up on a touch device.
+
+Not covered here: the real YOOtheme consent banner, consent on/off (unit-tested in `tests/js/`),
+no text-field autofocus on touch (only weakly: the close button is focused first), scroll trigger, "N days" expiry (unit-tested), the builder UI (checked manually,
+see `../spike/README.md`), the admin screen and Preview button (checked manually 2026-12-11; the Joomla admin page →
+customizer flow once in a headless browser, 2026-12-11).

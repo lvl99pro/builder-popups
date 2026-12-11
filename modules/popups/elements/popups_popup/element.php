@@ -1,0 +1,249 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YOOtheme;
+
+use Popups\Assets;
+use Popups\Nesting;
+use Popups\PopupSettings;
+use Popups\SiteTimezone;
+use Popups\UrlRules;
+
+// Same container flags as the core Sublayout element (`fragment`): the popup's content is a
+// nested builder layout (rows, columns, any element).
+return [
+    'name' => Nesting::TYPE,
+    'title' => 'Popup',
+    'group' => 'basic',
+    'icon' => '${url:images/icon.svg}',
+    'iconSmall' => '${url:images/iconSmall.svg}',
+    'element' => true,
+    'container' => true,
+    'fragment' => true,
+    'width' => 500,
+    'defaults' => [
+        'layout' => 'modal',
+        'width' => 'default',
+        'close_button' => true,
+        'backdrop_close' => true,
+        'trigger' => 'delay',
+        'delay' => 3,
+        'scroll' => 50,
+        'frequency' => 'session',
+        'days' => 7,
+        'idle' => 30,
+        'device_desktop' => true,
+        'device_tablet' => true,
+        'device_mobile' => true,
+    ],
+    'placeholder' => [],
+    'templates' => [
+        'render' => __DIR__ . '/templates/template.php',
+        'content' => __DIR__ . '/templates/content.php',
+    ],
+    'transforms' => [
+        // Builder nodes are decoded JSON, i.e. stdClass.
+        'render' => function (\stdClass $node, array $params): ?bool {
+            $isCustomizer = (bool) app(Config::class)->get('app.isCustomizer');
+
+            // A popup inside a popup is never rendered on the site; the customizer shows a warning
+            // card instead so the author can move or delete it.
+            if (Nesting::insidePopup($params['path'] ?? [])) {
+                if (!$isCustomizer) {
+                    return false;
+                }
+                $node->props['popups_nested'] = true;
+            }
+
+            // URL rules and past end dates are decided here (cache-safe); devices and start date in
+            // the browser. The customizer always shows the popup so it can be edited.
+            if (!$isCustomizer) {
+                $path = UrlRules::pathFromRequestUri((string) ($_SERVER['REQUEST_URI'] ?? '/'));
+
+                if (!PopupSettings::fromProps($node->props, SiteTimezone::get())->renderableAt($path, time())) {
+                    return false;
+                }
+            }
+
+            // Also in the customizer: its "Preview" button opens the real dialog.
+            Assets::register(app(Metadata::class), Path::get('../../assets', __DIR__));
+
+            return null;
+        },
+    ],
+    'fields' => [
+        'content' => ['type' => 'builder-fragment'],
+        'title' => [
+            'label' => 'Accessible name',
+            'description' => 'Announced by screen readers when the popup opens. Required.',
+        ],
+        'layout' => [
+            'label' => 'Layout',
+            'type' => 'select',
+            'options' => [
+                'Modal' => 'modal',
+                'Fullscreen' => 'fullscreen',
+                'Bar (bottom)' => 'bar-bottom',
+                'Bar (top)' => 'bar-top',
+                'Slide-in (bottom right)' => 'slide-in-right',
+                'Slide-in (bottom left)' => 'slide-in-left',
+            ],
+        ],
+        'width' => [
+            'label' => 'Width',
+            'type' => 'select',
+            'options' => [
+                'Small' => 'small',
+                'Default' => 'default',
+                'Large' => 'large',
+                'Expand' => 'expand',
+            ],
+            'enable' => "layout == 'modal'",
+        ],
+        'close_button' => [
+            'type' => 'checkbox',
+            'text' => 'Show the close button',
+            'description' => 'The Esc key always closes the popup.',
+        ],
+        'backdrop_close' => [
+            'type' => 'checkbox',
+            'text' => 'Close when clicking outside the popup',
+            'enable' => "layout == 'modal'",
+        ],
+        'trigger' => [
+            'label' => 'Trigger',
+            'type' => 'select',
+            'options' => [
+                'On page load' => 'load',
+                'After a delay' => 'delay',
+                'After scrolling' => 'scroll',
+                'On click of a selector' => 'click',
+                'On exit intent' => 'exit',
+                'When an element becomes visible' => 'visible',
+                'After inactivity' => 'idle',
+                'After a page event (e.g. a form was sent)' => 'event',
+            ],
+            'description' => 'Exit intent: the pointer leaves through the top of the window; on touch devices, a fast scroll back up after reading part of the page.',
+        ],
+        'delay' => [
+            'label' => 'Delay (seconds)',
+            'type' => 'number',
+            'enable' => "trigger == 'delay'",
+        ],
+        'scroll' => [
+            'label' => 'Scroll depth (%)',
+            'type' => 'number',
+            'enable' => "trigger == 'scroll'",
+        ],
+        'selector' => [
+            'label' => 'Selector',
+            'description' => 'CSS selector. Click: elements that open the popup, e.g. <code>.open-offer</code> (links to <code>#popup-key</code> and <code>data-popups-open="popup-key"</code> always work). Visible: the element to watch. Page event: optional, only events from inside matching elements.',
+            'enable' => "trigger == 'click' || trigger == 'visible' || trigger == 'event'",
+        ],
+        'idle' => [
+            'label' => 'Inactivity (seconds)',
+            'type' => 'number',
+            'enable' => "trigger == 'idle'",
+        ],
+        'event' => [
+            'label' => 'Event name',
+            'description' => 'DOM event that opens the popup, e.g. <code>wpcf7mailsent</code> (Contact Form 7 sent). Letters, digits and <code>. : _ -</code> only.',
+            'enable' => "trigger == 'event'",
+        ],
+        'frequency' => [
+            'label' => 'Frequency',
+            'type' => 'select',
+            'options' => [
+                'Every page view' => 'always',
+                'Once per session' => 'session',
+                'Once every N days' => 'days',
+            ],
+            'description' => 'Without consent for functional storage, "N days" falls back to once per session. A button with <code>data-popups-convert</code> inside the popup stops it for good.',
+            'enable' => "trigger != 'click'",
+        ],
+        'days' => [
+            'label' => 'Days',
+            'type' => 'number',
+            'enable' => "trigger != 'click' && frequency == 'days'",
+        ],
+        'show_on' => [
+            'label' => 'Show on URLs',
+            'type' => 'textarea',
+            'attrs' => ['rows' => 4, 'placeholder' => "/blog/*\n/pricing"],
+            'description' => 'One path per line, <code>*</code> matches anything. Empty = every page where this popup is placed (on the Site-wide popups page: the whole site).',
+        ],
+        'hide_on' => [
+            'label' => 'Hide on URLs',
+            'type' => 'textarea',
+            'attrs' => ['rows' => 3, 'placeholder' => '/checkout*'],
+            'description' => 'Wins over "Show on".',
+        ],
+        'device_desktop' => [
+            'label' => 'Devices',
+            'type' => 'checkbox',
+            'text' => 'Desktop (960px and wider)',
+        ],
+        'device_tablet' => [
+            'type' => 'checkbox',
+            'text' => 'Tablet (640–959px)',
+        ],
+        'device_mobile' => [
+            'type' => 'checkbox',
+            'text' => 'Mobile (below 640px)',
+        ],
+        'start' => [
+            'label' => 'Start',
+            'type' => 'datetime',
+            'description' => 'Optional. The popup opens only from this date on.',
+        ],
+        'end' => [
+            'label' => 'End',
+            'type' => 'datetime',
+            'description' => 'Optional. The popup stops opening after this date.',
+        ],
+        'popup_key' => [
+            'label' => 'Popup key',
+            'description' => 'Optional. Names the popup for links (<code>#key</code>) and for its frequency counters. Change it to show the popup again to visitors who already saw it.',
+        ],
+        'status' => '${builder.status}',
+        'id' => '${builder.id}',
+        'class' => '${builder.cls}',
+    ],
+    'fieldset' => [
+        'default' => [
+            'type' => 'tabs',
+            'fields' => [
+                [
+                    'title' => 'Content',
+                    'fields' => ['content', 'title'],
+                ],
+                [
+                    'title' => 'Settings',
+                    'fields' => [
+                        'layout',
+                        'width',
+                        'close_button',
+                        'backdrop_close',
+                        'trigger',
+                        'delay',
+                        'scroll',
+                        'selector',
+                        'idle',
+                        'event',
+                        'frequency',
+                        'days',
+                    ],
+                ],
+                [
+                    'title' => 'Rules',
+                    'fields' => ['show_on', 'hide_on', 'device_desktop', 'device_tablet', 'device_mobile', 'start', 'end'],
+                ],
+                [
+                    'title' => 'Advanced',
+                    'fields' => ['popup_key', 'status', 'id', 'class'],
+                ],
+            ],
+        ],
+    ],
+];

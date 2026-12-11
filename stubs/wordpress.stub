@@ -1,0 +1,46 @@
+<?php
+// Signatures only, for PHPStan: the WordPress functions and classes this plugin calls.
+
+final class WP_Post
+{
+    public int $ID;
+    public string $post_type;
+    public string $post_status;
+    public string $post_title;
+    public string $post_content;
+}
+
+class WP_Error
+{
+    public function get_error_message(): string {}
+}
+
+function get_option(string $option, mixed $default = false): mixed {}
+function update_option(string $option, mixed $value, ?bool $autoload = null): bool {}
+/** @return WP_Post|array<string, mixed>|null */
+function get_post(int|WP_Post|null $post = null): WP_Post|array|null {}
+/**
+ * @param array<string, mixed> $postarr
+ * @return int|WP_Error
+ */
+function wp_insert_post(array $postarr, bool $wp_error = false): int|WP_Error {}
+/** @phpstan-assert-if-true WP_Error $thing */
+function is_wp_error(mixed $thing): bool {}
+function is_admin(): bool {}
+function is_feed(): bool {}
+function get_queried_object_id(): int {}
+function get_permalink(int|WP_Post $post = 0): string|false {}
+function admin_url(string $path = ''): string {}
+/** @param callable $callback */
+function add_theme_page(string $page_title, string $menu_title, string $capability, string $menu_slug, $callback = ''): string|false {}
+/** @param callable $callback */
+function add_action(string $hook_name, $callback, int $priority = 10, int $accepted_args = 1): true {}
+function check_admin_referer(string $action = '-1', string $query_arg = '_wpnonce'): int|false {}
+function current_user_can(string $capability, mixed ...$args): bool {}
+/** @return never */
+function wp_die(string $message = '', int $title = 0) {}
+function wp_safe_redirect(string $location, int $status = 302): bool {}
+function esc_html(string $text): string {}
+function wp_nonce_field(string $action = '-1'): string {}
+function submit_button(?string $text = null, string $type = 'primary', string $name = 'submit', bool $wrap = true): void {}
+function wp_timezone(): DateTimeZone {}

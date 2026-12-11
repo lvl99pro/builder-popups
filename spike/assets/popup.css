@@ -1,0 +1,21 @@
+.ytp-popup {
+  border: 0;
+  padding: 40px 30px 30px;
+  width: min(600px, calc(100vw - 30px));
+  max-height: calc(100dvh - 30px);
+  overflow: auto;
+  box-shadow: 0 14px 25px rgba(0, 0, 0, 0.16);
+}
+.ytp-popup::backdrop { background: rgba(0, 0, 0, 0.6); }
+.ytp-popup--bar {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 100%;
+  padding: 20px 50px 20px 20px;
+}
+.ytp-popup--bar::backdrop { background: transparent; }
+.ytp-popup__close { position: absolute; top: 10px; right: 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ytp-popup[open] { animation: ytp-fade 0.2s ease-out; }
+}
+@keyframes ytp-fade { from { opacity: 0; transform: translateY(10px); } }

@@ -1,0 +1,74 @@
+<?php
+
+/**
+ * @var array<string, mixed> $props
+ * @var array<string, mixed> $attrs
+ * @var array<int, object>   $children
+ * @var YOOtheme\Builder     $builder
+ * @var YOOtheme\View        $this
+ */
+
+use Popups\Json;
+use Popups\PopupSettings;
+use Popups\SiteTimezone;
+
+use function YOOtheme\app;
+
+$settings = PopupSettings::fromProps($props, SiteTimezone::get());
+$content = $builder->render($children);
+$escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+$isCustomizer = (bool) app(YOOtheme\Config::class)->get('app.isCustomizer');
+$classes = ['popups-dialog', "popups-dialog--{$settings->layout}"];
+
+if ($settings->layout === 'modal') {
+    $classes[] = "popups-dialog--{$settings->width}";
+}
+
+$close = $settings->closeButton
+    ? '<button type="button" class="popups-dialog__close" uk-close data-popups-close aria-label="Close"></button>'
+    : '';
+
+// Customizer: a unique key per render and no automatic trigger, so the preview never opens by
+// itself and two popups with the same settings never share a dialog.
+static $previews = 0;
+$key = $isCustomizer ? $settings->key . '-preview-' . ++$previews : $settings->key;
+$config = $isCustomizer
+    ? ['key' => $key, 'trigger' => 'click', 'selector' => '', 'frequency' => 'always', 'preview' => true] + $settings->toConfig()
+    : $settings->toConfig();
+
+$dialog = $this->el('dialog', [
+    'class' => $classes,
+    'aria-label' => $settings->label,
+    'tabindex' => '-1',
+    'data-popups-dialog' => $key,
+]);
+
+// <template> keeps the content inert until the popup opens: no image or iframe downloads, no
+// scripts running, nothing indexed as page content. In the customizer the builder's own
+// attributes (data-id, used to select elements) stay on the inline card only.
+$popup = sprintf('<template data-popups="%s">', $escape($key))
+    . $dialog($props, $isCustomizer ? [] : $attrs, $close . '<div class="popups-dialog__body">' . $content . '</div>')
+    . '</template>'
+    . sprintf('<script type="application/json" data-popups-config>%s</script>', Json::forScript($config));
+
+if (!$isCustomizer) {
+    echo $popup;
+
+    return;
+}
+
+// Customizer: show the popup inline so its layout can be edited like any other content.
+$meta = '<div class="uk-flex uk-flex-between uk-flex-middle uk-margin-small-bottom">'
+    . '<div class="uk-text-meta">Popup · ' . $escape($settings->label) . '</div>'
+    . sprintf('<button type="button" class="uk-button uk-button-default uk-button-small" data-popups-open="%s">Preview</button>', $escape($key))
+    . '</div>';
+
+if (!empty($props['popups_nested'])) {
+    $meta .= '<div class="uk-alert uk-alert-warning">A popup inside another popup is not shown on the site. Move it out of this popup.</div>';
+}
+
+echo $this->el('div', [
+    'class' => ['popups-preview uk-card uk-card-default uk-card-body uk-margin'],
+])($props, $attrs, $meta . $content);
+echo $popup;

@@ -1,0 +1,138 @@
+<?php
+
+/**
+ * Joomla e2e fixtures, run inside the Joomla container: php joomla-fixtures.php [reset|cleanup]
+ * Creates one published article per inline scenario (same layouts as fixtures.php, WordPress),
+ * stored like YOOtheme's page controller does (builder JSON in `fulltext`). Idempotent by alias.
+ * Prints {scenario: url-path} as JSON for tests/e2e/run.sh (POPUPS_E2E_URLS).
+ * Plain mysqli with prepared statements; no YOOtheme code.
+ */
+
+require '/var/www/html/configuration.php';
+
+$mode = $argv[1] ?? 'reset';
+$c = new JConfig();
+$db = new mysqli($c->host, $c->user, $c->password, $c->db);
+$db->set_charset('utf8mb4');
+$p = $c->dbprefix;
+
+$node = static function (string $type, array $props = [], array $children = []): array {
+    $n = ['type' => $type, 'props' => (object) $props];
+    if ($children !== []) {
+        $n['children'] = $children;
+    }
+
+    return $n;
+};
+$popup = static fn(array $props, array $elements): array => $node('popups_popup', $props, [
+    $node('row', [], [$node('column', [], $elements)]),
+]);
+$headline = static fn(string $text): array => $node('headline', ['content' => $text, 'title_element' => 'h2']);
+$html = static fn(string $markup): array => $node('html', ['content' => $markup]);
+$layout = static fn(array $elements): string => '<!-- ' . json_encode(
+    $node('layout', [], [$node('section', ['style' => 'default'], [
+        $node('row', [], [$node('column', [], $elements)]),
+    ])]),
+    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+) . ' -->';
+
+$host = $headline('Host page content');
+$always = ['frequency' => 'always'];
+
+$scenarios = [
+    'delay' => [$host, $popup(['title' => 'Newsletter offer', 'trigger' => 'delay', 'delay' => 1, 'frequency' => 'session'], [
+        $headline('E2E-DELAY-CONTENT'),
+        $html('<input type="email" class="uk-input" aria-label="Email"><img src="/e2e-lazy-probe.png" alt="">'),
+        $node('button', [], [$node('button_item', ['content' => 'Subscribe', 'link' => '#subscribe'])]),
+    ])],
+    'click' => [$host,
+        $html('<button type="button" class="open-offer uk-button uk-button-primary">Open offer</button> <a href="#popups-offer" class="key-link">Key link</a> <button type="button" data-popups-open="popups-offer" class="data-open">Data open</button>'),
+        $popup(['title' => 'Click offer', 'trigger' => 'click', 'selector' => '.open-offer', 'popup_key' => 'offer'], [$headline('E2E-CLICK-CONTENT')]),
+    ],
+    'bar' => [$host,
+        $html('<button type="button" class="page-button">Page button</button>'),
+        $popup(['title' => 'Cookie-free notice', 'layout' => 'bar-bottom', 'trigger' => 'load'] + $always, [$headline('E2E-BAR-CONTENT')]),
+    ],
+    'convert' => [$host, $popup(['title' => 'Convert offer', 'trigger' => 'load'] + $always, [
+        $headline('E2E-CONVERT-CONTENT'),
+        $html('<button type="button" data-popups-convert data-popups-close class="convert">Yes please</button>'),
+    ])],
+    'queue' => [$host,
+        $popup(['title' => 'First', 'trigger' => 'load', 'popup_key' => 'first'] + $always, [
+            $headline('E2E-FIRST'),
+            $popup(['title' => 'Nested', 'trigger' => 'load', 'popup_key' => 'nested'] + $always, [$headline('E2E-NESTED')]),
+        ]),
+        $popup(['title' => 'Second', 'trigger' => 'load', 'popup_key' => 'second'] + $always, [$headline('E2E-SECOND')]),
+    ],
+    'none' => [$host],
+    'exit' => [$host, $popup(['title' => 'Exit offer', 'trigger' => 'exit'] + $always, [$headline('E2E-EXIT')])],
+    'visible' => [$host,
+        $html('<div style="height: 2500px">spacer</div><div id="offer-anchor">Anchor</div><div style="height: 600px"></div>'),
+        $popup(['title' => 'Visible offer', 'trigger' => 'visible', 'selector' => '#offer-anchor'] + $always, [$headline('E2E-VISIBLE')]),
+    ],
+    'idle' => [$host, $popup(['title' => 'Idle offer', 'trigger' => 'idle', 'idle' => 2] + $always, [$headline('E2E-IDLE')])],
+    'event' => [$host,
+        $html('<form class="wpcf7-form"><button type="button">Send</button></form><form class="other-form"></form>'),
+        $popup(['title' => 'Thanks', 'trigger' => 'event', 'event' => 'wpcf7mailsent', 'selector' => '.wpcf7-form'] + $always, [$headline('E2E-EVENT')]),
+    ],
+    'scroll' => [$host,
+        $html('<div style="height: 3000px">tall content</div>'),
+        $popup(['title' => 'Scroll offer', 'trigger' => 'scroll', 'scroll' => 50] + $always, [$headline('E2E-SCROLL')]),
+    ],
+    'bfforms' => [$host,
+        $html('<form class="el-form" data-bfforms-key="contact"><button type="submit">Send</button></form>'),
+        $popup(['title' => 'Form thanks', 'trigger' => 'event', 'event' => 'bfforms:sent', 'selector' => '[data-bfforms-key]'] + $always, [$headline('E2E-BFFORMS')]),
+    ],
+    'layouts' => [$host,
+        $html('<button type="button" class="page-button">Page button</button> <a href="#popups-full" class="open-full">Full</a>'),
+        $popup(['title' => 'Slide offer', 'layout' => 'slide-in-right', 'trigger' => 'load', 'popup_key' => 'slide'] + $always, [$headline('E2E-SLIDE')]),
+        $popup(['title' => 'Full offer', 'layout' => 'fullscreen', 'trigger' => 'click', 'popup_key' => 'full'], [$headline('E2E-FULL')]),
+    ],
+    'site-a' => [$host],
+    'site-b' => [$host],
+];
+
+// Site-wide popups (M4): the plugin's unpublished article, found by alias. Every popup is limited
+// to the e2e site pages so the shared sandbox's other pages never see them. Joomla paths carry a
+// router prefix (/index.php/component/content/article/...), hence the leading `*`.
+$only = static fn(string $alias): array => ['show_on' => "*/{$alias}*", 'trigger' => 'load', 'frequency' => 'always'];
+$siteWide = $layout([
+    $headline('Ignored: not a popup'),
+    $popup(['title' => 'Site promo', 'popup_key' => 'site-a'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-A')]),
+    $popup(['title' => 'Site mobile only', 'popup_key' => 'site-mobile', 'device_desktop' => false, 'device_tablet' => false] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-MOBILE')]),
+    $popup(['title' => 'Site expired', 'popup_key' => 'site-expired', 'end' => '2020-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-EXPIRED')]),
+    $popup(['title' => 'Site future', 'popup_key' => 'site-future', 'start' => '2099-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-FUTURE')]),
+    $popup(['title' => 'Site hidden', 'popup_key' => 'site-hidden', 'hide_on' => '*/popups-e2e-site-b*'] + $only('popups-e2e-site-'), [$headline('E2E-SITE-HIDDEN')]),
+]);
+
+$delete = $db->prepare("DELETE FROM {$p}content WHERE alias = ?");
+$insert = $db->prepare("INSERT INTO {$p}content
+    (title, alias, introtext, `fulltext`, state, catid, created, created_by, modified, publish_up,
+     images, urls, attribs, metakey, metadesc, metadata, access, language, version)
+    VALUES (?, ?, ?, ?, ?, 2, ?, 0, ?, ?, '{}', '{}', '{}', '', '', '{}', 1, '*', 1)");
+
+$upsert = static function (string $alias, string $title, string $fulltext, int $state) use ($delete, $insert, $mode): void {
+    $delete->bind_param('s', $alias);
+    $delete->execute();
+
+    if ($mode === 'cleanup') {
+        return;
+    }
+
+    $intro = '<p>Popups e2e.</p>';
+    $now = gmdate('Y-m-d H:i:s');
+    $insert->bind_param('ssssisss', $title, $alias, $intro, $fulltext, $state, $now, $now, $now);
+    $insert->execute();
+};
+
+$urls = [];
+foreach ($scenarios as $slug => $elements) {
+    $alias = "popups-e2e-{$slug}";
+    $upsert($alias, "Popups e2e {$slug}", $layout($elements), 1);
+    // SEF URL without a menu item (sef on, rewrite off in the sandbox); resolved by alias.
+    $urls[$slug] = "/index.php/component/content/article/{$alias}?catid=2";
+}
+
+$upsert('popups-site-wide', 'Site-wide popups', $siteWide, 0);
+
+echo json_encode($mode === 'cleanup' ? ['cleanup' => count($scenarios) + 1] : $urls, JSON_UNESCAPED_SLASHES), "\n";

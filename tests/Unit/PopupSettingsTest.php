@@ -1,0 +1,150 @@
+<?php
+
+declare(strict_types=1);
+
+use Popups\Json;
+use Popups\Nesting;
+use Popups\PopupSettings;
+
+it('applies safe defaults to empty props', function () {
+    $s = PopupSettings::fromProps([]);
+
+    expect($s->label)->toBe('Popup')
+        ->and($s->layout)->toBe('modal')
+        ->and($s->width)->toBe('default')
+        ->and($s->trigger)->toBe('delay')
+        ->and($s->delay)->toBe(3)
+        ->and($s->frequency)->toBe('session')
+        ->and($s->closeButton)->toBeTrue()
+        ->and($s->backdropClose)->toBeTrue()
+        ->and($s->key)->toMatch('/^popups-[0-9a-f]{12}$/');
+});
+
+it('rejects unknown option values and clamps numbers', function () {
+    $s = PopupSettings::fromProps([
+        'layout' => 'lightbox',
+        'trigger' => 'hover',
+        'frequency' => 'forever',
+        'width' => 'huge',
+        'delay' => -5,
+        'scroll' => 250,
+        'days' => 0,
+    ]);
+
+    expect($s->layout)->toBe('modal')
+        ->and($s->trigger)->toBe('delay')
+        ->and($s->frequency)->toBe('session')
+        ->and($s->width)->toBe('default')
+        ->and($s->delay)->toBe(0)
+        ->and($s->scroll)->toBe(100)
+        ->and($s->days)->toBe(1);
+});
+
+it('treats unchecked builder checkboxes as false', function (mixed $value) {
+    $s = PopupSettings::fromProps(['close_button' => $value, 'backdrop_close' => $value]);
+
+    expect($s->closeButton)->toBeFalse()->and($s->backdropClose)->toBeFalse();
+})->with([false, 0, '0', '', 'false']);
+
+it('never caps click popups', function () {
+    $s = PopupSettings::fromProps(['trigger' => 'click', 'selector' => '.open-offer', 'frequency' => 'days']);
+
+    expect($s->frequency)->toBe('always')->and($s->selector)->toBe('.open-offer');
+});
+
+it('keeps the key stable when only the content changes', function () {
+    $a = PopupSettings::fromProps(['title' => 'Newsletter', 'delay' => 5]);
+    $b = PopupSettings::fromProps(['title' => 'Newsletter', 'delay' => 5, 'content' => 'different']);
+
+    expect($a->key)->toBe($b->key);
+});
+
+it('changes the key when behaviour or label changes', function () {
+    $base = PopupSettings::fromProps(['title' => 'Newsletter']);
+
+    expect(PopupSettings::fromProps(['title' => 'Offer'])->key)->not->toBe($base->key)
+        ->and(PopupSettings::fromProps(['title' => 'Newsletter', 'delay' => 9])->key)->not->toBe($base->key);
+});
+
+it('slugs a custom popup key', function () {
+    expect(PopupSettings::fromProps(['popup_key' => ' Black Friday 2026! '])->key)->toBe('popups-black-friday-2026')
+        ->and(PopupSettings::fromProps(['popup_key' => '!!!'])->key)->toMatch('/^popups-[0-9a-f]{12}$/');
+});
+
+it('exposes only behaviour in the browser config', function () {
+    $config = PopupSettings::fromProps(['title' => 'Secret title', 'content' => 'x'])->toConfig();
+
+    expect(array_keys($config))->toBe(['key', 'layout', 'modal', 'trigger', 'delay', 'scroll', 'selector', 'idle', 'event', 'frequency', 'days', 'backdropClose', 'devices', 'start', 'end'])
+        ->and(json_encode($config))->not->toContain('Secret title');
+});
+
+it('cannot break out of the inline JSON script', function () {
+    $json = Json::forScript(['selector' => '</script><script>alert(1)</script>', 'q' => "a'b\"&"]);
+
+    expect($json)->not->toContain('<')
+        ->and($json)->not->toContain('>')
+        ->and($json)->not->toContain("'")
+        ->and(json_decode($json, true))->toBe(['selector' => '</script><script>alert(1)</script>', 'q' => "a'b\"&"]);
+});
+
+it('detects a popup nested in a popup', function () {
+    $popup = (object) ['type' => Nesting::TYPE];
+    $column = (object) ['type' => 'column'];
+
+    expect(Nesting::insidePopup([$column, $popup]))->toBeTrue()
+        ->and(Nesting::insidePopup([$column, (object) ['type' => 'section']]))->toBeFalse()
+        ->and(Nesting::insidePopup([]))->toBeFalse();
+});
+
+it('renders by URL rules and drops popups past their end date', function () {
+    $s = PopupSettings::fromProps(['show_on' => '/blog/*', 'hide_on' => '/blog/private*', 'end' => '2030-01-01 00:00']);
+
+    expect($s->renderableAt('/blog/post/', 0))->toBeTrue()
+        ->and($s->renderableAt('/blog/private-post/', 0))->toBeFalse()
+        ->and($s->renderableAt('/about/', 0))->toBeFalse()
+        ->and($s->renderableAt('/blog/post/', (int) strtotime('2030-01-02')))->toBeFalse();
+});
+
+it('passes devices and schedule to the browser', function () {
+    $s = PopupSettings::fromProps(['device_mobile' => false, 'start' => '2030-01-01 10:00', 'end' => 'not a date']);
+    $config = $s->toConfig();
+
+    expect($config['devices'])->toBe(['desktop', 'tablet'])
+        ->and($config['start'])->toBe(strtotime('2030-01-01 10:00') * 1000)
+        ->and($config['end'])->toBeNull();
+});
+
+it('never renders a popup with no device selected', function () {
+    $s = PopupSettings::fromProps(['device_desktop' => false, 'device_tablet' => false, 'device_mobile' => false]);
+
+    expect($s->renderableAt('/', 0))->toBeFalse();
+});
+
+it('accepts the M3 triggers and layouts', function () {
+    foreach (['exit', 'visible', 'idle', 'event'] as $trigger) {
+        expect(PopupSettings::fromProps(['trigger' => $trigger])->trigger)->toBe($trigger);
+    }
+
+    expect(PopupSettings::fromProps(['layout' => 'fullscreen'])->isModal())->toBeTrue()
+        ->and(PopupSettings::fromProps(['layout' => 'slide-in-left'])->isModal())->toBeFalse()
+        ->and(PopupSettings::fromProps(['layout' => 'slide-in-right'])->toConfig()['modal'])->toBeFalse();
+});
+
+it('validates event names and clamps inactivity', function () {
+    expect(PopupSettings::fromProps(['event' => 'wpcf7mailsent'])->event)->toBe('wpcf7mailsent')
+        ->and(PopupSettings::fromProps(['event' => 'popups:form.sent'])->event)->toBe('popups:form.sent')
+        ->and(PopupSettings::fromProps(['event' => 'x"><script>'])->event)->toBe('')
+        ->and(PopupSettings::fromProps(['event' => '1abc'])->event)->toBe('')
+        ->and(PopupSettings::fromProps(['idle' => 0])->idle)->toBe(1)
+        ->and(PopupSettings::fromProps([])->idle)->toBe(30);
+});
+
+it('reads Start/End as wall-clock times in the site timezone', function () {
+    $saoPaulo = new DateTimeZone('America/Sao_Paulo'); // UTC-3, no DST since 2019
+    $s = PopupSettings::fromProps(['start' => '2030-01-01 10:00', 'end' => '2030-01-02 00:00'], $saoPaulo);
+
+    expect($s->start)->toBe((new DateTimeImmutable('2030-01-01 13:00', new DateTimeZone('UTC')))->getTimestamp())
+        ->and($s->end)->toBe((new DateTimeImmutable('2030-01-02 03:00', new DateTimeZone('UTC')))->getTimestamp())
+        ->and(PopupSettings::fromProps(['start' => '2030-01-01 10:00'], new DateTimeZone('UTC'))->start)
+        ->toBe((new DateTimeImmutable('2030-01-01 10:00', new DateTimeZone('UTC')))->getTimestamp());
+});

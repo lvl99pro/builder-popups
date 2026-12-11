@@ -1,0 +1,16 @@
+parameters:
+    level: 8
+    paths:
+        - modules/popups/src
+        - modules/popups/bootstrap.php
+        - modules/popups/elements/popups_popup/element.php
+        - modules/popups-wordpress
+        - modules/popups-joomla
+    stubFiles:
+        - stubs/yootheme.stub
+        - stubs/wordpress.stub
+        - stubs/joomla.stub
+    scanFiles:
+        - stubs/yootheme.stub
+        - stubs/wordpress.stub
+        - stubs/joomla.stub

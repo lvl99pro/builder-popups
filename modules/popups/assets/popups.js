@@ -1,0 +1,381 @@
+// Builder Popups runtime: triggers, frequency caps and accessible open/close for popups rendered
+// as <template data-popups> + <script type="application/json" data-popups-config>.
+// No dependencies. Pure helpers are exported for unit tests; the DOM part runs only in a browser.
+
+const DAY = 864e5;
+
+/** True when the visitor allowed functional storage, or when no consent manager is configured. */
+export const storageAllowed = (consent) => {
+  if (!consent || typeof consent.hasConsent !== 'function') return true;
+  try {
+    return consent.hasConsent('functional') === true;
+  } catch {
+    return false;
+  }
+};
+
+/** Effective frequency: "days" needs persistent storage, so without consent it becomes "session". */
+export const effectiveFrequency = (cfg, allowed) =>
+  cfg.frequency === 'days' && !allowed ? 'session' : cfg.frequency;
+
+/** Should the automatic trigger be skipped because of a cap or a past conversion? */
+export const capped = (cfg, { local, session, allowed, now = Date.now() }) => {
+  if (cfg.trigger === 'click') return false;
+  try {
+    if (local?.getItem(`${cfg.key}:converted`) || session?.getItem(`${cfg.key}:converted`)) return true;
+    const frequency = effectiveFrequency(cfg, allowed);
+    if (frequency === 'session') return session?.getItem(cfg.key) != null;
+    if (frequency === 'days') {
+      const at = Number(local?.getItem(cfg.key));
+      return at > 0 && now - at < cfg.days * DAY;
+    }
+  } catch {
+    // Storage blocked (private mode, sandboxed iframe): never cap.
+  }
+  return false;
+};
+
+/** Records that the popup was shown (on close) or converted. */
+export const remember = (cfg, { local, session, allowed, now = Date.now() }, converted = false) => {
+  try {
+    if (converted) {
+      (allowed ? local : session)?.setItem(`${cfg.key}:converted`, String(now));
+      return;
+    }
+    if (cfg.trigger === 'click') return;
+    const frequency = effectiveFrequency(cfg, allowed);
+    if (frequency === 'session') session?.setItem(cfg.key, '1');
+    else if (frequency === 'days') local?.setItem(cfg.key, String(now));
+  } catch {
+    // Storage unavailable: the popup may show again, which is the safe failure.
+  }
+};
+
+/** Device class from the viewport width, with UIkit's breakpoints (@s 640px, @m 960px). */
+export const deviceFor = (width) => (width < 640 ? 'mobile' : width < 960 ? 'tablet' : 'desktop');
+
+/** Browser-side rules: device and schedule. Old configs without these fields always pass. */
+export const allowedHere = (cfg, { width, now = Date.now() }) => {
+  if (Array.isArray(cfg.devices) && !cfg.devices.includes(deviceFor(width))) return false;
+  if (cfg.start != null && now < cfg.start) return false;
+  if (cfg.end != null && now >= cfg.end) return false;
+  return true;
+};
+
+/** Scroll depth reached? Pages too short to scroll count as reached. */
+export const scrollReached = (percent, { scrollY, scrollHeight, viewport }) => {
+  const max = scrollHeight - viewport;
+  return max <= 0 || (scrollY / max) * 100 >= percent;
+};
+
+/** Modal layouts (modal, fullscreen) use showModal(); bars and slide-ins are non-modal. */
+export const isModal = (cfg) => cfg.modal ?? cfg.layout === 'modal';
+
+/** Desktop exit intent: the pointer leaves the window through the top edge. */
+export const isExitIntent = (event) => event.relatedTarget == null && event.clientY <= 0;
+
+/**
+ * Touch fallback for exit intent (no pointer to leave the window): after reading at least
+ * `minDepth` of the page, a fast scroll back up — at least a quarter of the viewport within
+ * `windowMs` — usually means the visitor is heading for the address bar or the back gesture.
+ */
+export const scrollUpDetector = ({ viewport, minDepth = 0.3, windowMs = 400 }) => {
+  let deepest = 0;
+  const samples = [];
+  return ({ y, t, scrollHeight }) => {
+    const max = Math.max(1, scrollHeight - viewport);
+    deepest = Math.max(deepest, y / max);
+    samples.push({ y, t });
+    while (samples.length && t - samples[0].t > windowMs) samples.shift();
+    const peak = Math.max(...samples.map((s) => s.y));
+    return deepest >= minDepth && peak - y >= viewport / 4;
+  };
+};
+
+/** Event names typed in the builder: letters, digits and . : _ - only. */
+export const validEventName = (name) => typeof name === 'string' && /^[A-Za-z][\w:.-]{0,60}$/.test(name);
+
+const EXIT_MIN_MS = 2000; // ignore exit intent in the first seconds (pointer passing over the tab bar)
+
+const isBackdropClick = (dialog, event) => {
+  if (event.target !== dialog) return false;
+  const r = dialog.getBoundingClientRect();
+  return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+};
+
+function start() {
+  const env = () => ({
+    local: safe(() => window.localStorage),
+    session: safe(() => window.sessionStorage),
+    allowed: storageAllowed(window.yootheme?.consent),
+  });
+
+  let current = null; // the open modal popup, if any
+  const queue = [];
+
+  const emit = (name, popup, extra = {}) =>
+    document.dispatchEvent(new CustomEvent(`popups:${name}`, { detail: { key: popup.cfg.key, ...extra } }));
+
+  const mount = (popup) => {
+    if (popup.dialog) return popup.dialog;
+    const dialog = document.importNode(popup.template.content, true).querySelector('dialog');
+    if (!dialog) return null;
+    // Customizer preview: the builder selects elements by data-id; the copy must not compete.
+    if (popup.cfg.preview) for (const el of dialog.querySelectorAll('[data-id]')) el.removeAttribute('data-id');
+    document.body.append(dialog);
+
+    dialog.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('[data-popups-convert]')) {
+        remember(popup.cfg, env(), true);
+        emit('convert', popup);
+      }
+      if (target?.closest('[data-popups-close]')) {
+        event.preventDefault();
+        dialog.close();
+      } else if (popup.cfg.backdropClose && popup.cfg.layout === 'modal' && isBackdropClick(dialog, event)) {
+        dialog.close();
+      }
+    });
+
+    dialog.addEventListener('close', () => {
+      remember(popup.cfg, env());
+      emit('close', popup);
+      if (popup.opener?.isConnected) popup.opener.focus();
+      popup.opener = null;
+      if (current === popup) {
+        current = null;
+        const next = queue.shift();
+        if (next) open(next.popup, next.trigger);
+      }
+    });
+
+    popup.dialog = dialog;
+    return dialog;
+  };
+
+  const open = (popup, trigger, opener = null) => {
+    const modal = isModal(popup.cfg);
+    // Never cover YOOtheme's consent banner with an automatic modal: wait for the visitor's choice.
+    if (modal && trigger !== 'click' && consentBannerVisible()) {
+      whenConsentBannerGone(() => open(popup, trigger, opener));
+      return;
+    }
+    // One modal at a time: later ones wait for the current one to close.
+    if (modal && current && current !== popup) {
+      queue.push({ popup, trigger });
+      return;
+    }
+    const dialog = mount(popup);
+    if (!dialog || dialog.open) return;
+
+    popup.opener = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    if (modal) {
+      current = popup;
+      dialog.showModal();
+      // On touch devices do not focus a text field: the keyboard would cover the popup.
+      const focused = document.activeElement;
+      if (matchMedia('(pointer: coarse)').matches && focused?.matches?.('input, textarea, select')) {
+        dialog.focus();
+      }
+    } else {
+      // Bars and slide-ins are non-modal: show() would move focus into them, pulling keyboard and screen-reader
+      // users away from the page. Keep focus where it was.
+      const previous = document.activeElement;
+      dialog.show();
+      if (previous instanceof HTMLElement && previous !== document.body) previous.focus({ preventScroll: true });
+      else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    }
+    emit('open', popup, { trigger });
+  };
+
+  const popups = [];
+  for (const script of document.querySelectorAll('script[data-popups-config]')) {
+    let cfg;
+    try {
+      cfg = JSON.parse(script.textContent);
+    } catch {
+      continue;
+    }
+    const template = document.querySelector(`template[data-popups="${CSS.escape(cfg.key)}"]`);
+    if (template) popups.push({ cfg, template, dialog: null, opener: null });
+  }
+
+  // Manual openers work for every popup: links to #key and [data-popups-open="key"].
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    for (const popup of popups) {
+      const { key, trigger, selector } = popup.cfg;
+      let opener = target.closest(`[data-popups-open="${CSS.escape(key)}"], a[href="#${CSS.escape(key)}"]`);
+      if (!opener && trigger === 'click' && selector) {
+        try {
+          opener = target.closest(selector);
+        } catch {
+          opener = null; // invalid selector typed in the builder
+        }
+      }
+      if (opener) {
+        if (opener.matches('a[href^="#"]')) event.preventDefault();
+        open(popup, 'click', opener);
+        return;
+      }
+    }
+  });
+
+  // Arm automatic triggers only once the consent manager knows whether its banner will show.
+  afterConsentInit(() => {
+    for (const popup of popups) {
+      const { cfg } = popup;
+      if (cfg.trigger === 'click' || capped(cfg, env()) || !allowedHere(cfg, { width: window.innerWidth })) continue;
+
+      if (cfg.trigger === 'load') {
+        open(popup, 'load');
+      } else if (cfg.trigger === 'delay') {
+        const fire = () => {
+          // Do not open in a background tab: wait until the visitor comes back.
+          if (document.hidden) {
+            document.addEventListener('visibilitychange', fire, { once: true });
+          } else {
+            open(popup, 'delay');
+          }
+        };
+        setTimeout(fire, cfg.delay * 1000);
+      } else if (cfg.trigger === 'scroll') {
+        const onScroll = () => {
+          const doc = document.documentElement;
+          if (scrollReached(cfg.scroll, { scrollY: window.scrollY, scrollHeight: doc.scrollHeight, viewport: window.innerHeight })) {
+            removeEventListener('scroll', onScroll);
+            open(popup, 'scroll');
+          }
+        };
+        addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+      } else if (cfg.trigger === 'exit') {
+        armExitIntent(() => open(popup, 'exit'));
+      } else if (cfg.trigger === 'visible') {
+        armVisible(cfg.selector, () => open(popup, 'visible'));
+      } else if (cfg.trigger === 'idle') {
+        armIdle(cfg.idle, () => open(popup, 'idle'));
+      } else if (cfg.trigger === 'event' && validEventName(cfg.event)) {
+        // May fire many times (each form sent): re-check the cap every time.
+        document.addEventListener(cfg.event, (event) => {
+          if (cfg.selector && !matchesSelector(event.target, cfg.selector)) return;
+          if (!capped(cfg, env())) open(popup, 'event');
+        });
+      }
+    }
+  });
+}
+
+const matchesSelector = (target, selector) => {
+  try {
+    return target instanceof Element && target.closest(selector) !== null;
+  } catch {
+    return false; // invalid selector typed in the builder
+  }
+};
+
+/** Exit intent, once per page: pointer leaving through the top, or a fast scroll up on touch. */
+function armExitIntent(fire) {
+  const since = performance.now();
+  let done = false;
+  const go = () => {
+    if (done || performance.now() - since < EXIT_MIN_MS) return;
+    done = true;
+    document.removeEventListener('mouseout', onMouseOut);
+    removeEventListener('scroll', onScroll);
+    fire();
+  };
+  const onMouseOut = (event) => isExitIntent(event) && go();
+  const detect = scrollUpDetector({ viewport: window.innerHeight });
+  const onScroll = () =>
+    detect({ y: window.scrollY, t: performance.now(), scrollHeight: document.documentElement.scrollHeight }) && go();
+  document.addEventListener('mouseout', onMouseOut);
+  if (matchMedia('(pointer: coarse)').matches) addEventListener('scroll', onScroll, { passive: true });
+}
+
+/** Opens when an element matching the selector is at least half visible. */
+function armVisible(selector, fire) {
+  let targets = [];
+  try {
+    targets = selector ? [...document.querySelectorAll(selector)] : [];
+  } catch {
+    return; // invalid selector typed in the builder
+  }
+  if (!targets.length) return;
+  const observer = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) {
+      observer.disconnect();
+      fire();
+    }
+  }, { threshold: 0.5 });
+  targets.forEach((t) => observer.observe(t));
+}
+
+/** Opens after `seconds` without pointer, key, scroll or touch activity. */
+function armIdle(seconds, fire) {
+  const events = ['pointermove', 'pointerdown', 'keydown', 'scroll', 'touchstart'];
+  let timer;
+  const stop = () => events.forEach((e) => removeEventListener(e, reset, true));
+  const reset = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (document.hidden) return reset();
+      stop();
+      fire();
+    }, seconds * 1000);
+  };
+  events.forEach((e) => addEventListener(e, reset, { capture: true, passive: true }));
+  reset();
+}
+
+// --- YOOtheme consent manager (internal, undocumented API: feature-detected, never assumed) -----
+// consent.js clones <template id="consent-banner"> into the page and keeps it as consent.element
+// until the visitor chooses; the choice fires "yootheme:consent.change" on document.
+
+const consentBannerVisible = () => {
+  const el = window.yootheme?.consent?.element;
+  return el instanceof Element && el.isConnected;
+};
+
+const whenConsentBannerGone = (callback) => {
+  let done = false;
+  const finish = () => {
+    if (done || consentBannerVisible()) return;
+    done = true;
+    observer.disconnect();
+    callback();
+  };
+  const observer = new MutationObserver(finish);
+  observer.observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('yootheme:consent.change', () => setTimeout(finish), { once: true });
+};
+
+/** Runs callback once the consent manager has initialised (or right away if there is none). */
+const afterConsentInit = (callback, timeout = 3000) => {
+  const pending = document.querySelector('template#consent-banner') && !window.yootheme?.consent?.state;
+  if (!pending) return callback();
+  let done = false;
+  const go = () => {
+    if (!done) {
+      done = true;
+      callback();
+    }
+  };
+  document.addEventListener('yootheme:consent.init', () => setTimeout(go), { once: true });
+  setTimeout(go, timeout);
+};
+
+function safe(get) {
+  try {
+    return get();
+  } catch {
+    return null;
+  }
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
+}

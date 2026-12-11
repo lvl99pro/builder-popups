@@ -1,0 +1,69 @@
+# Builder Popups for YOOtheme Pro
+
+Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
+triggers, frequency caps and accessible defaults. Everything open source (GPL-2.0-or-later).
+
+Spec: [`../docs/specs/popup-element.md`](../docs/specs/popup-element.md) ·
+Spike: [`spike/README.md`](spike/README.md)
+
+## Status — M0–M4: WordPress and Joomla (inline element, site-wide popups, triggers, layouts)
+
+| Works | Not yet |
+|---|---|
+| **Popup** element: nested builder layout; tabs Content / Settings / Rules / Advanced | Form Bridge: it dispatches `bfforms:sent` (bubbling from the form) since 2026-12-11; a page-event trigger with that name should open a popup — not tested together yet |
+| Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | Joomla page cache (`plg_system_cache`) and Joomla static export: not tested |
+| Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`) | Page-cache plugins that rewrite HTML/JS (WP Rocket "delay JS", LiteSpeed, W3TC minify): not tested |
+| Frequency: every view, once per session, every N days, stop after `[data-popups-convert]` | Start/End use the server timezone (UTC on WordPress), like the core Countdown |
+| **Site-wide popups**: WordPress: Appearance → Site-wide popups opens the builder on a private page. Joomla: plugin settings → *Manage site-wide popups* opens the builder on an unpublished article (alias `popups-site-wide`). Their Popup elements render on the whole site | Post type / taxonomy / language rules; priority between popups |
+| **Rules**: show/hide on URL patterns (server, cache-safe), devices and start date (browser), end date (both) | Translations of the few UI strings ("Close", "Preview") |
+| Consent-aware storage; automatic modals wait for YOOtheme's consent banner | |
+| Content inert in `<template>`; assets only where a popup renders, versioned by content hash | |
+| One modal at a time (queue); popup-in-popup removed on the site, warned in the customizer | |
+| Customizer: inline card per popup + **Preview** button that opens the real dialog | |
+| Events `popups:open`, `popups:close`, `popups:convert` on `document` | |
+| **Static export (Bifrost)**: the full e2e suite passes on an exported copy (42/42, 2026-12-11) | |
+| **Page cache (WP Super Cache 3.1.5)**: 42/42 with the cache on; popups open on HTML verified as served from the cache | |
+| **Joomla 6.2** (M4): the same 56 e2e checks pass (2026-12-11); admin page → customizer opens the builder on the site-wide article | |
+
+## Before pushing
+
+```bash
+composer check                 # Pint, PHPStan level 8, Pest, Node tests
+opengrep scan --config p/php --config p/javascript --config p/secrets \
+  --exclude vendor --exclude dist --exclude spike modules tests bin build
+```
+
+`gitleaks` runs as a pre-commit hook (`.pre-commit-config.yaml`); e2e: `tests/e2e/README.md`.
+
+## Layout
+
+```
+modules/popups/              CMS-neutral module: settings, rules, element, runtime (assets/)
+modules/popups-wordpress/    WordPress only: Site-wide popups page, admin screen, footer render
+modules/popups-joomla/       Joomla only: Site-wide popups article, com_ajax admin page, render before </body>
+build/{wordpress,joomla}/    plugin entry files (from the YOOtheme Starter Plugin, MIT — see NOTICE)
+stubs/                       YOOtheme, WordPress and Joomla signatures for PHPStan only
+tests/Unit/                  Pest (pure PHP)       tests/js/   Node test runner (runtime helpers)
+tests/e2e/                   browser checks against the local sandbox (see tests/e2e/README.md)
+spike/                       throwaway spike, kept for reference (not packaged)
+```
+
+## Develop
+
+Requires PHP ≥ 8.1, Composer and Node ≥ 22.
+
+```bash
+composer install
+composer check               # pint --test, phpstan (level 8), pest, node --test
+bin/build.sh all 0.1.0       # dist/popups-{wordpress,joomla}-0.1.0.zip
+tests/e2e/run.sh             # needs the sandbox, see tests/e2e/README.md
+```
+
+## Markup contract (for themes and integrations)
+
+- `template[data-popups="<key>"]` holds `dialog.popups-dialog` until the popup opens; the
+  dialog is then appended to `<body>`.
+- `script[type="application/json"][data-popups-config]` carries behaviour only (no content).
+- Inside a popup: `[data-popups-close]` closes it, `[data-popups-convert]` records a conversion.
+- Anywhere on the page: `a[href="#<key>"]` or `[data-popups-open="<key>"]` opens it. The key is
+  `popups-<slug>` when "Popup key" is set in the Advanced tab, otherwise a hash of label + settings.

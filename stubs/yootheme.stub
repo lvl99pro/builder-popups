@@ -1,0 +1,47 @@
+<?php
+// Signatures only, written from YOOtheme Pro 5.0.58's public API. Never copy YOOtheme code here.
+
+namespace YOOtheme;
+
+class Builder
+{
+    public function addTypePath(string $path): static {}
+
+    /** @param array<string, mixed> $params */
+    public function load(string $data, array $params = []): ?object {}
+
+    /**
+     * @param mixed $node
+     * @param array<string, mixed> $params
+     */
+    public function render($node, array $params = []): ?string {}
+}
+
+class Config
+{
+    public function get(string $key, mixed $default = null): mixed {}
+}
+
+class Metadata
+{
+    /** @param string|array<string, mixed> $value */
+    public function set(string $name, string|array $value): void {}
+}
+
+class Url
+{
+    /** @param array<string, mixed> $parameters */
+    public static function route(string $pattern = '', array $parameters = [], ?bool $secure = null): string {}
+}
+
+class Path
+{
+    public static function get(string $path, ?string $base = null): string {}
+}
+
+/**
+ * @template T of object
+ * @param class-string<T> $id
+ * @return T
+ */
+function app(string $id) {}
