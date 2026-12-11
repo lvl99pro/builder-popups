@@ -8,6 +8,7 @@ parameters:
         - modules/popups-joomla
         - build/wordpress/uninstall.php
         - build/joomla/script.php
+        - build/joomla/popups.php
     stubFiles:
         - stubs/yootheme.stub
         - stubs/wordpress.stub

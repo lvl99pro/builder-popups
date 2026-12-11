@@ -167,3 +167,17 @@ namespace Joomla\CMS\Event\Plugin {
         public function addResult(mixed $data): void {}
     }
 }
+
+namespace Joomla\CMS\Plugin {
+    abstract class CMSPlugin
+    {
+    }
+}
+
+namespace Joomla\Event {
+    interface SubscriberInterface
+    {
+        /** @return array<string, string|array<int, mixed>> */
+        public static function getSubscribedEvents(): array;
+    }
+}
