@@ -10,12 +10,12 @@ Spike: [`spike/README.md`](spike/README.md)
 
 | Works | Not yet |
 |---|---|
-| **Popup** element: nested builder layout; tabs Content / Settings / Rules / Advanced | Form Bridge: it dispatches `bfforms:sent` (bubbling from the form) since 2026-12-11; a page-event trigger with that name should open a popup — not tested together yet |
-| Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | Joomla page cache (`plg_system_cache`) and Joomla static export: not tested |
-| Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`) | Page-cache plugins that rewrite HTML/JS (WP Rocket "delay JS", LiteSpeed, W3TC minify): not tested |
-| Frequency: every view, once per session, every N days, stop after `[data-popups-convert]` | Start/End use the server timezone (UTC on WordPress), like the core Countdown |
+| **Popup** element: nested builder layout; tabs Content / Settings / Rules / Advanced | Form Bridge end to end with a real bridged form (e2e checks its event contract only: `bfforms:sent` bubbling from `form[data-bfforms-key]`) |
+| Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | Joomla static export: not tested |
+| Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`, Form Bridge `bfforms:sent`) | Page-cache plugins that rewrite HTML/JS (WP Rocket "delay JS", LiteSpeed, W3TC minify): not tested |
+| Frequency: every view, once per session, every N days, stop after `[data-popups-convert]` | Menu-item rules on Joomla (URL patterns cover them for now) |
 | **Site-wide popups**: WordPress: Appearance → Site-wide popups opens the builder on a private page. Joomla: plugin settings → *Manage site-wide popups* opens the builder on an unpublished article (alias `popups-site-wide`). Their Popup elements render on the whole site | Post type / taxonomy / language rules; priority between popups |
-| **Rules**: show/hide on URL patterns (server, cache-safe), devices and start date (browser), end date (both) | Translations of the few UI strings ("Close", "Preview") |
+| **Rules**: show/hide on URL patterns (server, cache-safe), devices and start date (browser), end date (both); dates are read in the site timezone | Translations of the few UI strings ("Close", "Preview") |
 | Consent-aware storage; automatic modals wait for YOOtheme's consent banner | |
 | Content inert in `<template>`; assets only where a popup renders, versioned by content hash | |
 | One modal at a time (queue); popup-in-popup removed on the site, warned in the customizer | |
@@ -23,7 +23,7 @@ Spike: [`spike/README.md`](spike/README.md)
 | Events `popups:open`, `popups:close`, `popups:convert` on `document` | |
 | **Static export (Bifrost)**: the full e2e suite passes on an exported copy (42/42, 2026-12-11) | |
 | **Page cache (WP Super Cache 3.1.5)**: 42/42 with the cache on; popups open on HTML verified as served from the cache | |
-| **Joomla 6.2** (M4): the same 56 e2e checks pass (2026-12-11); admin page → customizer opens the builder on the site-wide article | |
+| **Joomla 6.2** (M4): the same e2e checks pass (60/60, 2026-12-11), also with the core page cache (`plg_system_cache`) on; admin page → customizer opens the builder on the site-wide article | |
 
 ## Before pushing
 

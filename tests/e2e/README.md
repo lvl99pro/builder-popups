@@ -64,21 +64,23 @@ revoke the token and `wp plugin uninstall static-export-connector`.
 
 ## Coverage and gaps
 
-Covered (56 checks): inert template, delay/click/load triggers, `#key` and `data-popups-open`
+Covered (60 checks): inert template, delay/click/load triggers, `#key` and `data-popups-open`
 openers, modal vs bar, focus in / focus return / bar keeps focus, Esc, close button, backdrop,
 session cap, conversion, one-modal queue, popup-in-popup removed, zero assets without popups,
 versioned assets, waiting for the consent banner (fake with consent.js's contract), site-wide
 popups (URL show/hide, past end date, mobile-only, future start, non-popup elements ignored),
 M3: exit intent (top edge, not in the first 2 s, not through a side), element visible, inactivity
-(activity resets it), page event with selector filter, slide-in position and focus, fullscreen.
+(activity resets it), page event with selector filter (Contact Form 7, Form Bridge's
+`bfforms:sent` contract), scroll depth, slide-in position and focus, fullscreen.
 
 The fixtures limit every site-wide popup to the `popups-e2e-site-*` pages: the sandbox is shared,
-other pages must never see them. Results 2026-12-11: WordPress 56/56, Joomla 6.2 56/56.
+other pages must never see them. Results 2026-12-11: WordPress 60/60, Joomla 6.2 60/60, Joomla with `plg_system_cache` on
+60/60 (cache hit proven by editing an article in the DB: the old text kept being served).
 
 Checked once by hand with touch emulation (2026-12-11), not in the suite: exit intent by fast
 scroll up on a touch device.
 
 Not covered here: the real YOOtheme consent banner, consent on/off (unit-tested in `tests/js/`),
-no text-field autofocus on touch (only weakly: the close button is focused first), scroll trigger, "N days" expiry (unit-tested), the builder UI (checked manually,
+no text-field autofocus on touch (only weakly: the close button is focused first), "N days" expiry (unit-tested), the builder UI (checked manually,
 see `../spike/README.md`), the admin screen and Preview button (checked manually 2026-12-11; the Joomla admin page →
 customizer flow once in a headless browser, 2026-12-11).
