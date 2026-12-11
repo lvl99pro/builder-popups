@@ -171,6 +171,9 @@ $pages['audience'] = $upsert('popups-e2e-audience', 'Popups e2e Audience', $page
     $host,
     $popup(['title' => 'Guests only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'guests', 'audience' => 'guests'], [$headline('E2E-GUESTS')]),
     $popup(['title' => 'Members only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'members', 'audience' => 'members'], [$headline('E2E-MEMBERS')]),
+    // Roles: WordPress role slugs or Joomla group titles; the sandbox admin is administrator / Super Users.
+    $popup(['title' => 'Admins only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'admins', 'audience' => 'members', 'roles' => 'administrator, Super Users'], [$headline('E2E-ADMINS')]),
+    $popup(['title' => 'Customers only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'customers', 'audience' => 'members', 'roles' => 'customer'], [$headline('E2E-CUSTOMERS')]),
 ]));
 
 // --- Site-wide popups (M2). Every popup is limited to /popups-e2e-site-* so the shared sandbox's

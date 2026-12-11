@@ -103,6 +103,9 @@ $scenarios = [
     'audience' => [$host,
         $popup(['title' => 'Guests only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'guests', 'audience' => 'guests'], [$headline('E2E-GUESTS')]),
         $popup(['title' => 'Members only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'members', 'audience' => 'members'], [$headline('E2E-MEMBERS')]),
+        // Roles: WordPress role slugs or Joomla group titles; the sandbox admin is administrator / Super Users.
+        $popup(['title' => 'Admins only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'admins', 'audience' => 'members', 'roles' => 'administrator, Super Users'], [$headline('E2E-ADMINS')]),
+        $popup(['title' => 'Customers only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'customers', 'audience' => 'members', 'roles' => 'customer'], [$headline('E2E-CUSTOMERS')]),
     ],
     'site-a' => [$host],
     'site-b' => [$host],

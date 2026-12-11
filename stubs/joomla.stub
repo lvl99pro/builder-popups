@@ -30,6 +30,8 @@ namespace Joomla\Database {
         public function select(string|array $columns): static;
         public function from(string $table): static;
         public function where(string $condition): static;
+        /** @param list<int> $values */
+        public function whereIn(string $key, array $values): static;
         public function order(string $columns): static;
         public function bind(string $key, mixed &$value, string $dataType = 'string'): static;
     }
@@ -42,6 +44,8 @@ namespace Joomla\Database {
         /** @return list<object{id: int|string, params: string}> */
         public function loadObjectList(): array;
         public function loadResult(): mixed;
+        /** @return list<mixed> */
+        public function loadColumn(): array;
         /**
          * @param string|list<string> $name
          * @return ($name is string ? string : list<string>)
@@ -54,6 +58,8 @@ namespace Joomla\CMS\User {
     class User
     {
         public bool $guest = true;
+        /** @return array<int, int|string> */
+        public function getAuthorisedGroups(): array {}
         public function authorise(string $action, ?string $asset = null): bool {}
     }
 }

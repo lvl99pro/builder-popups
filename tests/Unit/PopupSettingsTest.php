@@ -174,3 +174,15 @@ it('keeps existing popup keys when the M5 settings change', function () {
     expect(PopupSettings::fromProps(['title' => 'A', 'analytics' => true, 'audience' => 'members', 'countries_show' => 'BR'])->key)
         ->toBe(PopupSettings::fromProps(['title' => 'A'])->key);
 });
+
+it('limits members-only popups to roles, case-insensitively', function () {
+    $s = PopupSettings::fromProps(['audience' => 'members', 'roles' => ' Customer,editor ']);
+
+    expect($s->roles)->toBe(['customer', 'editor'])
+        ->and($s->renderableAt('/', 0, true, ['subscriber', 'CUSTOMER']))->toBeTrue()
+        ->and($s->renderableAt('/', 0, true, ['subscriber']))->toBeFalse()
+        ->and($s->renderableAt('/', 0, true, []))->toBeFalse()
+        ->and($s->renderableAt('/', 0, false, ['customer']))->toBeFalse()
+        ->and(PopupSettings::fromProps(['audience' => 'members'])->renderableAt('/', 0, true, []))->toBeTrue()
+        ->and(PopupSettings::fromProps(['audience' => 'everyone', 'roles' => 'editor'])->renderableAt('/', 0, false))->toBeTrue();
+});

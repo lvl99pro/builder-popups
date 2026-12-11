@@ -280,7 +280,7 @@ async (page) => {
       await Promise.all([page.waitForLoadState('load'), page.click('form.com-users-login__form button[type="submit"], form#com-users-login__form button[type="submit"]')]);
     }
     await page.goto(url('audience'));
-    check('audience: logged-in user gets the members-only popup, not the guests-only one', JSON.stringify(await templates()) === JSON.stringify(['popups-members']), (await templates()).join(','));
+    check('audience: logged-in admin gets members-only and admins-only popups, not guests-only or customers-only', JSON.stringify(await templates()) === JSON.stringify(['popups-admins', 'popups-members']), (await templates()).join(','));
   }
 
   return results;

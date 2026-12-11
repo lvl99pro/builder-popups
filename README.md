@@ -17,8 +17,9 @@ Spike: [`spike/README.md`](spike/README.md)
 | **Site-wide popups**: WordPress: Appearance → Site-wide popups opens the builder on a private page. Joomla: plugin settings → *Manage site-wide popups* opens the builder on an unpublished article (alias `popups-site-wide`). Their Popup elements render on the whole site | Post type / taxonomy / language rules; priority between popups |
 | **Rules**: show/hide on URL patterns (server, cache-safe), devices and start date (browser), end date (both); dates are read in the site timezone | Translations of the few UI strings ("Close", "Preview") |
 | Consent-aware storage; automatic modals wait for YOOtheme's consent banner | Country lookup against a real Cloudflare zone (e2e mocks `/cdn-cgi/trace`) |
-| **Audience** (M5): everyone / only visitors not logged in / only logged-in users, decided on the server (page caches never serve logged-in users) | Roles (e.g. only customers); the new M5 fields were not opened in the builder UI yet |
+| **Audience** (M5): everyone / only visitors not logged in / only logged-in users, optionally limited to **roles** (WordPress roles, Joomla groups by name or id), decided on the server (page caches never serve logged-in users) | Caches configured to serve cached pages to logged-in users (e.g. WP Rocket "user cache") would bypass the audience rule |
 | **Country** (M5): show / hide lists, read in the browser from Cloudflare's `/cdn-cgi/trace` or a `<meta name="popups-country">` injected at the edge; unknown country → show-list popups stay closed | |
+| M5 fields checked in the real builder UI (Rules: Visitors, Roles, countries; Advanced: Analytics), 2026-12-11 | |
 | **Analytics** (M5, opt-in per popup): open / close / convert forwarded to the site's own GTM / gtag, Matomo, Plausible or Umami; with YOOtheme's consent banner only after "statistics" is accepted | |
 | Content inert in `<template>`; assets only where a popup renders, versioned by content hash | |
 | One modal at a time (queue); popup-in-popup removed on the site, warned in the customizer | |

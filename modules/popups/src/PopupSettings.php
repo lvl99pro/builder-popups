@@ -56,6 +56,8 @@ final class PopupSettings
         public readonly array $countriesShow = [],
         /** @var list<string> */
         public readonly array $countriesHide = [],
+        /** @var list<string> lower-case role slugs / group names or ids; only with audience "members" */
+        public readonly array $roles = [],
     ) {}
 
     /**
@@ -112,6 +114,7 @@ final class PopupSettings
             analytics: self::bool($props['analytics'] ?? false),
             countriesShow: self::countries($props['countries_show'] ?? ''),
             countriesHide: self::countries($props['countries_hide'] ?? ''),
+            roles: self::roles($props['roles'] ?? ''),
         );
     }
 
@@ -120,8 +123,10 @@ final class PopupSettings
      * date already in the past, and the audience — page caches (WP Super Cache, Joomla's page
      * cache) and static exports never serve cached pages to logged-in visitors. Device, start
      * date and country are left to the browser.
+     *
+     * @param list<string> $roles the visitor's roles / groups (names or ids), any case
      */
-    public function renderableAt(string $path, int $now, bool $loggedIn = false): bool
+    public function renderableAt(string $path, int $now, bool $loggedIn = false, array $roles = []): bool
     {
         if ($this->devices === [] || ($this->end !== null && $this->end <= $now)) {
             return false;
@@ -129,6 +134,14 @@ final class PopupSettings
 
         if (($this->audience === 'guests' && $loggedIn) || ($this->audience === 'members' && !$loggedIn)) {
             return false;
+        }
+
+        if ($this->audience === 'members' && $this->roles !== []) {
+            $mine = array_map(static fn(string $role): string => strtolower(trim($role)), $roles);
+
+            if (array_intersect($this->roles, $mine) === []) {
+                return false;
+            }
         }
 
         return $this->urls->allows($path);
@@ -203,6 +216,18 @@ final class PopupSettings
         $codes = preg_split('/[\s,;]+/', strtoupper(self::text($value)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         return array_values(array_unique(array_filter($codes, static fn(string $code): bool => preg_match('/^[A-Z]{2}$/', $code) === 1)));
+    }
+
+    /**
+     * "Editor, customer" → ['editor', 'customer']: comma or new-line separated, lower-cased.
+     *
+     * @return list<string>
+     */
+    private static function roles(mixed $value): array
+    {
+        $roles = preg_split('/\s*[,\n]+\s*/', strtolower(self::text($value)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return array_values(array_unique($roles));
     }
 
     private static function eventName(mixed $value): string

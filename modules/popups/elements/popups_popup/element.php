@@ -64,7 +64,7 @@ return [
             if (!$isCustomizer) {
                 $path = UrlRules::pathFromRequestUri((string) ($_SERVER['REQUEST_URI'] ?? '/'));
 
-                if (!PopupSettings::fromProps($node->props, SiteTimezone::get())->renderableAt($path, time(), Visitor::isLoggedIn())) {
+                if (!PopupSettings::fromProps($node->props, SiteTimezone::get())->renderableAt($path, time(), Visitor::isLoggedIn(), Visitor::roles())) {
                     return false;
                 }
             }
@@ -215,6 +215,12 @@ return [
             ],
             'description' => 'Decided on the server. Safe with page caches: they never serve cached pages to logged-in users.',
         ],
+        'roles' => [
+            'label' => 'Roles',
+            'attrs' => ['placeholder' => 'customer, editor'],
+            'description' => 'Optional, with "Only logged-in users". Comma-separated WordPress roles (e.g. <code>customer</code>) or Joomla user groups (name or id, e.g. <code>Registered</code>). Empty = any logged-in user.',
+            'enable' => "audience == 'members'",
+        ],
         'countries_show' => [
             'label' => 'Show in countries',
             'attrs' => ['placeholder' => 'BR, PT'],
@@ -266,7 +272,7 @@ return [
                 ],
                 [
                     'title' => 'Rules',
-                    'fields' => ['show_on', 'hide_on', 'audience', 'device_desktop', 'device_tablet', 'device_mobile', 'countries_show', 'countries_hide', 'start', 'end'],
+                    'fields' => ['show_on', 'hide_on', 'audience', 'roles', 'device_desktop', 'device_tablet', 'device_mobile', 'countries_show', 'countries_hide', 'start', 'end'],
                 ],
                 [
                     'title' => 'Advanced',

@@ -84,7 +84,8 @@ M3: exit intent (top edge, not in the first 2 s, not through a side), element vi
 The fixtures limit every site-wide popup to the `popups-e2e-site-*` pages: the sandbox is shared,
 other pages must never see them. M5 (2026-12-11): country with `/cdn-cgi/trace` mocked (listed, not listed, 404 = unknown,
 kept for the session, edge `<meta>` wins), analytics into a `dataLayer`, audience as a visitor and
-— with `POPUPS_E2E_LOGIN=user:password` — as a logged-in user.
+— with `POPUPS_E2E_LOGIN=user:password` — as a logged-in user (roles: admins-only shown,
+customers-only not).
 
 Results 2026-12-11: WordPress 73/73, Joomla 6.2 73/73 (both with the login check); before M5,
 Joomla with `plg_system_cache` on 60/60 (cache hit proven by editing an article in the DB: the old text kept being served).

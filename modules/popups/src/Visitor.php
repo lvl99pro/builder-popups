@@ -26,4 +26,41 @@ final class Visitor
 
         return false;
     }
+
+    /**
+     * The logged-in visitor's roles: WordPress role slugs (administrator, editor, customer…), or
+     * Joomla group ids and titles (2, Registered…). Empty for visitors who are not logged in.
+     *
+     * @return list<string>
+     */
+    public static function roles(): array
+    {
+        if (function_exists('wp_get_current_user')) {
+            return is_user_logged_in() ? array_values(array_map('strval', wp_get_current_user()->roles)) : [];
+        }
+
+        $app = class_exists(\Joomla\CMS\Factory::class) ? \Joomla\CMS\Factory::getApplication() : null;
+        $user = $app instanceof \Joomla\CMS\Application\CMSApplication ? $app->getIdentity() : null;
+
+        if ($user === null || $user->guest) {
+            return [];
+        }
+
+        $ids = array_values(array_map('intval', $user->getAuthorisedGroups()));
+        $roles = array_map('strval', $ids);
+
+        if ($ids !== []) {
+            $db = \Joomla\CMS\Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
+            $query = $db->createQuery()
+                ->select($db->quoteName('title'))
+                ->from($db->quoteName('#__usergroups'))
+                ->whereIn($db->quoteName('id'), $ids);
+
+            foreach ($db->setQuery($query)->loadColumn() as $title) {
+                $roles[] = (string) $title;
+            }
+        }
+
+        return $roles;
+    }
 }
