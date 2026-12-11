@@ -151,6 +151,28 @@ $pages['layouts'] = $upsert('popups-e2e-layouts', 'Popups e2e Layouts', $page([
     $popup(['title' => 'Full offer', 'layout' => 'fullscreen', 'trigger' => 'click', 'popup_key' => 'full'], [$headline('E2E-FULL')]),
 ]));
 
+$pages['geo'] = $upsert('popups-e2e-geo', 'Popups e2e Geo', $page([
+    $host,
+    $popup(['title' => 'Geo BR', 'layout' => 'bar-bottom', 'trigger' => 'load', 'popup_key' => 'geo-br', 'countries_show' => 'BR, PT'] + $always, [$headline('E2E-GEO-BR')]),
+    $popup(['title' => 'Geo not US', 'layout' => 'bar-top', 'trigger' => 'load', 'popup_key' => 'geo-not-us', 'countries_hide' => 'US'] + $always, [$headline('E2E-GEO-NOT-US')]),
+    $popup(['title' => 'Geo PT', 'layout' => 'slide-in-right', 'trigger' => 'load', 'popup_key' => 'geo-pt', 'countries_show' => 'PT'] + $always, [$headline('E2E-GEO-PT')]),
+]));
+
+$pages['analytics'] = $upsert('popups-e2e-analytics', 'Popups e2e Analytics', $page([
+    $host,
+    $popup(['title' => 'Tracked', 'trigger' => 'load', 'popup_key' => 'tracked', 'analytics' => true] + $always, [
+        $headline('E2E-TRACKED'),
+        $html('<button type="button" data-popups-convert data-popups-close class="convert">Yes</button>'),
+    ]),
+    $popup(['title' => 'Untracked', 'layout' => 'bar-bottom', 'trigger' => 'load', 'popup_key' => 'untracked'] + $always, [$headline('E2E-UNTRACKED')]),
+]));
+
+$pages['audience'] = $upsert('popups-e2e-audience', 'Popups e2e Audience', $page([
+    $host,
+    $popup(['title' => 'Guests only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'guests', 'audience' => 'guests'], [$headline('E2E-GUESTS')]),
+    $popup(['title' => 'Members only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'members', 'audience' => 'members'], [$headline('E2E-MEMBERS')]),
+]));
+
 // --- Site-wide popups (M2). Every popup is limited to /popups-e2e-site-* so the shared sandbox's
 // other pages never see them.
 $pages['siteA'] = $upsert('popups-e2e-site-a', 'Popups e2e Site A', $page([$host]));

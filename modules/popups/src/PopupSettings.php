@@ -17,6 +17,8 @@ final class PopupSettings
     public const FREQUENCIES = ['always', 'session', 'days'];
     public const WIDTHS = ['small', 'default', 'large', 'expand'];
     public const DEVICES = ['desktop', 'tablet', 'mobile'];
+    /** everyone | guests (not logged in) | members (logged in) */
+    public const AUDIENCES = ['everyone', 'guests', 'members'];
 
     private const MAX_DELAY = 3600;
     private const MAX_DAYS = 365;
@@ -47,6 +49,13 @@ final class PopupSettings
         /** Unix time; null = no limit. Evaluated in the browser (cached pages may be stale). */
         public readonly ?int $start,
         public readonly ?int $end,
+        public readonly string $audience = 'everyone',
+        /** Report open/close/convert to the site's own analytics tool (browser, consent-gated). */
+        public readonly bool $analytics = false,
+        /** @var list<string> ISO 3166-1 alpha-2 codes; evaluated in the browser */
+        public readonly array $countriesShow = [],
+        /** @var list<string> */
+        public readonly array $countriesHide = [],
     ) {}
 
     /**
@@ -99,16 +108,26 @@ final class PopupSettings
             )),
             start: self::time($props['start'] ?? null, $timezone),
             end: self::time($props['end'] ?? null, $timezone),
+            audience: self::oneOf($props['audience'] ?? null, self::AUDIENCES, 'everyone'),
+            analytics: self::bool($props['analytics'] ?? false),
+            countriesShow: self::countries($props['countries_show'] ?? ''),
+            countriesHide: self::countries($props['countries_hide'] ?? ''),
         );
     }
 
     /**
-     * Server-side decision, safe under page cache: URL rules (the URL is the cache key) and an
-     * end date already in the past. Device and start date are left to the browser.
+     * Server-side decision, safe under page cache: URL rules (the URL is the cache key), an end
+     * date already in the past, and the audience — page caches (WP Super Cache, Joomla's page
+     * cache) and static exports never serve cached pages to logged-in visitors. Device, start
+     * date and country are left to the browser.
      */
-    public function renderableAt(string $path, int $now): bool
+    public function renderableAt(string $path, int $now, bool $loggedIn = false): bool
     {
         if ($this->devices === [] || ($this->end !== null && $this->end <= $now)) {
+            return false;
+        }
+
+        if (($this->audience === 'guests' && $loggedIn) || ($this->audience === 'members' && !$loggedIn)) {
             return false;
         }
 
@@ -124,7 +143,7 @@ final class PopupSettings
     /**
      * Data for the browser runtime. Only behaviour: no content, no secrets.
      *
-     * @return array{key: string, layout: string, modal: bool, trigger: string, delay: int, scroll: int, selector: string, idle: int, event: string, frequency: string, days: int, backdropClose: bool, devices: list<string>, start: int|null, end: int|null}
+     * @return array{key: string, layout: string, modal: bool, trigger: string, delay: int, scroll: int, selector: string, idle: int, event: string, frequency: string, days: int, backdropClose: bool, devices: list<string>, start: int|null, end: int|null, analytics: bool, countries: array{show: list<string>, hide: list<string>}}
      */
     public function toConfig(): array
     {
@@ -145,6 +164,8 @@ final class PopupSettings
             // Milliseconds, for Date.now() in the browser.
             'start' => $this->start !== null ? $this->start * 1000 : null,
             'end' => $this->end !== null ? $this->end * 1000 : null,
+            'analytics' => $this->analytics,
+            'countries' => ['show' => $this->countriesShow, 'hide' => $this->countriesHide],
         ];
     }
 
@@ -169,6 +190,19 @@ final class PopupSettings
         }
 
         return 'popups-' . substr(hash('sha256', $label . "\0" . serialize($settings)), 0, 12);
+    }
+
+    /**
+     * "BR, PT de" → ['BR', 'PT', 'DE']: ISO 3166-1 alpha-2 codes separated by commas, spaces or
+     * new lines; anything else is dropped.
+     *
+     * @return list<string>
+     */
+    private static function countries(mixed $value): array
+    {
+        $codes = preg_split('/[\s,;]+/', strtoupper(self::text($value)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return array_values(array_unique(array_filter($codes, static fn(string $code): bool => preg_match('/^[A-Z]{2}$/', $code) === 1)));
     }
 
     private static function eventName(mixed $value): string

@@ -9,6 +9,7 @@ use Popups\Nesting;
 use Popups\PopupSettings;
 use Popups\SiteTimezone;
 use Popups\UrlRules;
+use Popups\Visitor;
 
 // Same container flags as the core Sublayout element (`fragment`): the popup's content is a
 // nested builder layout (rows, columns, any element).
@@ -36,6 +37,8 @@ return [
         'device_desktop' => true,
         'device_tablet' => true,
         'device_mobile' => true,
+        'audience' => 'everyone',
+        'analytics' => false,
     ],
     'placeholder' => [],
     'templates' => [
@@ -61,7 +64,7 @@ return [
             if (!$isCustomizer) {
                 $path = UrlRules::pathFromRequestUri((string) ($_SERVER['REQUEST_URI'] ?? '/'));
 
-                if (!PopupSettings::fromProps($node->props, SiteTimezone::get())->renderableAt($path, time())) {
+                if (!PopupSettings::fromProps($node->props, SiteTimezone::get())->renderableAt($path, time(), Visitor::isLoggedIn())) {
                     return false;
                 }
             }
@@ -202,6 +205,32 @@ return [
             'type' => 'datetime',
             'description' => 'Optional. The popup stops opening after this date.',
         ],
+        'audience' => [
+            'label' => 'Visitors',
+            'type' => 'select',
+            'options' => [
+                'Everyone' => 'everyone',
+                'Only visitors who are not logged in' => 'guests',
+                'Only logged-in users' => 'members',
+            ],
+            'description' => 'Decided on the server. Safe with page caches: they never serve cached pages to logged-in users.',
+        ],
+        'countries_show' => [
+            'label' => 'Show in countries',
+            'attrs' => ['placeholder' => 'BR, PT'],
+            'description' => 'Optional. Two-letter country codes. Needs the visitor\'s country: Cloudflare (<code>/cdn-cgi/trace</code>) or a <code>&lt;meta name="popups-country"&gt;</code> added by an edge worker. When the country is unknown, the popup does not open.',
+        ],
+        'countries_hide' => [
+            'label' => 'Hide in countries',
+            'attrs' => ['placeholder' => 'US'],
+            'description' => 'Optional. Wins over "Show in countries". Ignored when the country is unknown.',
+        ],
+        'analytics' => [
+            'label' => 'Analytics',
+            'type' => 'checkbox',
+            'text' => 'Report open, close and convert to the site\'s analytics',
+            'description' => 'Sends events to the tool the site already loads (Google Tag Manager / gtag, Matomo, Plausible, Umami). Nothing is loaded or sent elsewhere. With YOOtheme\'s consent banner, only after the visitor accepts statistics.',
+        ],
         'popup_key' => [
             'label' => 'Popup key',
             'description' => 'Optional. Names the popup for links (<code>#key</code>) and for its frequency counters. Change it to show the popup again to visitors who already saw it.',
@@ -237,11 +266,11 @@ return [
                 ],
                 [
                     'title' => 'Rules',
-                    'fields' => ['show_on', 'hide_on', 'device_desktop', 'device_tablet', 'device_mobile', 'start', 'end'],
+                    'fields' => ['show_on', 'hide_on', 'audience', 'device_desktop', 'device_tablet', 'device_mobile', 'countries_show', 'countries_hide', 'start', 'end'],
                 ],
                 [
                     'title' => 'Advanced',
-                    'fields' => ['popup_key', 'status', 'id', 'class'],
+                    'fields' => ['popup_key', 'analytics', 'status', 'id', 'class'],
                 ],
             ],
         ],

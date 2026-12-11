@@ -4,6 +4,7 @@ async (page) => {
   const base = 'http://localhost:8080'; // run.sh replaces this with $POPUPS_E2E_BASE
   const isStatic = false; // run.sh sets true with POPUPS_E2E_STATIC=1 (Bifrost export: ?ver= stripped, rule R6)
   const urls = null; // run.sh fills {scenario: path} from POPUPS_E2E_URLS (Joomla); null = WordPress slugs
+  const login = null; // run.sh fills "user:password" from POPUPS_E2E_LOGIN; null = skip the logged-in check
   const url = (slug) => base + (urls ? urls[slug] : `/popups-e2e-${slug}/`);
   const results = [];
   const check = (name, pass, detail = '') => results.push({ name, pass: !!pass, detail: String(detail) });
@@ -185,6 +186,63 @@ async (page) => {
   await page.goto(url('delay'));
   check('site: no site-wide popup on non-matching pages', (await templates()).every((k) => !k.startsWith('popups-site')), (await templates()).join(','));
 
+  // --- M5: country (Cloudflare trace mocked), analytics, audience ---------------------------------
+  let trace = { status: 200, body: 'fl=1\nip=203.0.113.9\nloc=BR\n' };
+  let traceCalls = 0;
+  const onTrace = (route) => {
+    traceCalls++;
+    return route.fulfill({ status: trace.status, contentType: 'text/plain', body: trace.body });
+  };
+  await page.route('**/cdn-cgi/trace', onTrace);
+  await fresh('geo');
+  check('geo: show list opens for a listed country', await waitOpen('Geo BR', 3000));
+  check('geo: hide list lets other countries through', await waitOpen('Geo not US', 2000));
+  await page.waitForTimeout(300);
+  check('geo: country outside the show list stays closed', !(await openDialogs()).includes('Geo PT'), (await openDialogs()).join(','));
+  traceCalls = 0;
+  await page.reload();
+  await waitOpen('Geo BR', 3000);
+  check('geo: country remembered for the session (no second lookup)', traceCalls === 0, traceCalls);
+
+  trace = { status: 404, body: 'Not Found' }; // site not behind Cloudflare
+  await fresh('geo');
+  await waitOpen('Geo not US', 3000);
+  await page.waitForTimeout(500);
+  check('geo: unknown country → show-list popups stay closed', !(await openDialogs()).includes('Geo BR'), (await openDialogs()).join(','));
+  check('geo: unknown country → hide-list popups still open', (await openDialogs()).includes('Geo not US'));
+
+  // An edge worker can inject the country into the HTML: it wins, no lookup.
+  const geoPage = (u) => u.pathname.includes('popups-e2e-geo');
+  const withMeta = async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/<head[^>]*>/, (m) => `${m}<meta name="popups-country" content="PT">`);
+    return route.fulfill({ response, body });
+  };
+  await page.route(geoPage, withMeta);
+  await fresh('geo');
+  traceCalls = 0;
+  await page.reload();
+  check('geo: <meta name="popups-country"> from the edge is used', await waitOpen('Geo PT', 3000));
+  check('geo: no trace lookup when the meta tag is present', traceCalls === 0, traceCalls);
+  await page.unroute(geoPage, withMeta);
+  await page.unroute('**/cdn-cgi/trace', onTrace);
+
+  await page.addInitScript(() => { window.dataLayer = window.dataLayer || []; });
+  const reported = () => page.evaluate(() => (window.dataLayer || [])
+    .filter((e) => e && String(e.event).startsWith('popups_'))
+    .map((e) => `${e.event}:${e.popup_key}:${e.popup_trigger}`));
+  await fresh('analytics');
+  await waitOpen('Tracked', 3000);
+  check('analytics: open reported to the dataLayer', (await reported()).includes('popups_open:popups-tracked:load'), (await reported()).join(','));
+  check('analytics: popups without the option report nothing', (await reported()).every((e) => !e.includes('untracked')), (await reported()).join(','));
+  await page.click('dialog[open] .convert');
+  await page.waitForTimeout(200);
+  const after = await reported();
+  check('analytics: convert and close reported with the opening trigger', after.includes('popups_convert:popups-tracked:load') && after.includes('popups_close:popups-tracked:load'), after.join(','));
+
+  await fresh('audience');
+  check('audience: visitor gets the guests-only popup, not the members-only one', JSON.stringify(await templates()) === JSON.stringify(['popups-guests']), (await templates()).join(','));
+
   // --- consent banner: an automatic modal waits for the visitor's choice -----------------------
   // Fake banner with the same contract as YOOtheme's consent.js (consent.element +
   // "yootheme:consent.change"). Last scenario: the init script stays for the rest of the session.
@@ -205,6 +263,25 @@ async (page) => {
     document.dispatchEvent(new CustomEvent('yootheme:consent.change', { detail: {} }));
   });
   check('consent: modal opens after the banner is gone', await waitOpen('Newsletter offer', 2000));
+
+  // --- audience, logged in (last: the session stays logged in) ----------------------------------
+  if (login) {
+    const at = login.indexOf(':');
+    const [user, password] = [login.slice(0, at), login.slice(at + 1)];
+    if (!urls) {
+      await page.goto(`${base}/wp-login.php`);
+      await page.fill('#user_login', user);
+      await page.fill('#user_pass', password);
+      await Promise.all([page.waitForLoadState('load'), page.click('#wp-submit')]);
+    } else {
+      await page.goto(`${base}/index.php?option=com_users&view=login`);
+      await page.fill('input[name="username"]', user);
+      await page.fill('input[name="password"]', password);
+      await Promise.all([page.waitForLoadState('load'), page.click('form.com-users-login__form button[type="submit"], form#com-users-login__form button[type="submit"]')]);
+    }
+    await page.goto(url('audience'));
+    check('audience: logged-in user gets the members-only popup, not the guests-only one', JSON.stringify(await templates()) === JSON.stringify(['popups-members']), (await templates()).join(','));
+  }
 
   return results;
 }

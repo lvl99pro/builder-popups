@@ -7,7 +7,8 @@
 #                                     POPUPS_E2E_BASE overrides http://localhost:8080;
 #                                     POPUPS_E2E_STATIC=1 when the base is a static export;
 #                                     POPUPS_E2E_URLS=<file> with the {scenario: path} JSON printed
-#                                     by joomla-fixtures.php, for Joomla)
+#                                     by joomla-fixtures.php, for Joomla;
+#                                     POPUPS_E2E_LOGIN=user:password adds the logged-in check)
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -35,7 +36,8 @@ POPUPS_E2E_BASE="$base" node -e '
   const out = fs.readFileSync(src, "utf8")
     .replace("\x27http://localhost:8080\x27", () => JSON.stringify(env.POPUPS_E2E_BASE))
     .replace("const isStatic = false;", () => `const isStatic = ${env.POPUPS_E2E_STATIC === "1"};`)
-    .replace("const urls = null;", () => `const urls = ${JSON.stringify(urls)};`);
+    .replace("const urls = null;", () => `const urls = ${JSON.stringify(urls)};`)
+    .replace("const login = null;", () => `const login = ${JSON.stringify(env.POPUPS_E2E_LOGIN || null)};`);
   fs.writeFileSync(dst, out);
 ' "$root/tests/e2e/$suite.e2e.js" "$code"
 

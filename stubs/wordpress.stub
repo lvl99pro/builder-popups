@@ -44,3 +44,4 @@ function esc_html(string $text): string {}
 function wp_nonce_field(string $action = '-1'): string {}
 function submit_button(?string $text = null, string $type = 'primary', string $name = 'submit', bool $wrap = true): void {}
 function wp_timezone(): DateTimeZone {}
+function is_user_logged_in(): bool {}

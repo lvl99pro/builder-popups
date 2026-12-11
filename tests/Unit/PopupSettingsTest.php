@@ -74,7 +74,7 @@ it('slugs a custom popup key', function () {
 it('exposes only behaviour in the browser config', function () {
     $config = PopupSettings::fromProps(['title' => 'Secret title', 'content' => 'x'])->toConfig();
 
-    expect(array_keys($config))->toBe(['key', 'layout', 'modal', 'trigger', 'delay', 'scroll', 'selector', 'idle', 'event', 'frequency', 'days', 'backdropClose', 'devices', 'start', 'end'])
+    expect(array_keys($config))->toBe(['key', 'layout', 'modal', 'trigger', 'delay', 'scroll', 'selector', 'idle', 'event', 'frequency', 'days', 'backdropClose', 'devices', 'start', 'end', 'analytics', 'countries'])
         ->and(json_encode($config))->not->toContain('Secret title');
 });
 
@@ -147,4 +147,30 @@ it('reads Start/End as wall-clock times in the site timezone', function () {
         ->and($s->end)->toBe((new DateTimeImmutable('2030-01-02 03:00', new DateTimeZone('UTC')))->getTimestamp())
         ->and(PopupSettings::fromProps(['start' => '2030-01-01 10:00'], new DateTimeZone('UTC'))->start)
         ->toBe((new DateTimeImmutable('2030-01-01 10:00', new DateTimeZone('UTC')))->getTimestamp());
+});
+
+it('applies the audience rule on the server', function () {
+    $guests = PopupSettings::fromProps(['audience' => 'guests']);
+    $members = PopupSettings::fromProps(['audience' => 'members']);
+    $anyone = PopupSettings::fromProps(['audience' => 'nonsense']);
+
+    expect($guests->renderableAt('/', 0, false))->toBeTrue()
+        ->and($guests->renderableAt('/', 0, true))->toBeFalse()
+        ->and($members->renderableAt('/', 0, false))->toBeFalse()
+        ->and($members->renderableAt('/', 0, true))->toBeTrue()
+        ->and($anyone->audience)->toBe('everyone')
+        ->and($anyone->renderableAt('/', 0, true))->toBeTrue();
+});
+
+it('passes analytics and normalised country lists to the browser', function () {
+    $config = PopupSettings::fromProps(['analytics' => true, 'countries_show' => " br, pt\nde;BRA x1 br", 'countries_hide' => 'us'])->toConfig();
+
+    expect($config['analytics'])->toBeTrue()
+        ->and($config['countries'])->toBe(['show' => ['BR', 'PT', 'DE'], 'hide' => ['US']])
+        ->and(PopupSettings::fromProps([])->toConfig()['analytics'])->toBeFalse();
+});
+
+it('keeps existing popup keys when the M5 settings change', function () {
+    expect(PopupSettings::fromProps(['title' => 'A', 'analytics' => true, 'audience' => 'members', 'countries_show' => 'BR'])->key)
+        ->toBe(PopupSettings::fromProps(['title' => 'A'])->key);
 });

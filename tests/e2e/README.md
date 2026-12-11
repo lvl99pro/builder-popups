@@ -72,7 +72,7 @@ revoke the token and `wp plugin uninstall static-export-connector`.
 
 ## Coverage and gaps
 
-Covered (60 checks): inert template, delay/click/load triggers, `#key` and `data-popups-open`
+Covered (73 checks): inert template, delay/click/load triggers, `#key` and `data-popups-open`
 openers, modal vs bar, focus in / focus return / bar keeps focus, Esc, close button, backdrop,
 session cap, conversion, one-modal queue, popup-in-popup removed, zero assets without popups,
 versioned assets, waiting for the consent banner (fake with consent.js's contract), site-wide
@@ -82,8 +82,12 @@ M3: exit intent (top edge, not in the first 2 s, not through a side), element vi
 `bfforms:sent` contract), scroll depth, slide-in position and focus, fullscreen.
 
 The fixtures limit every site-wide popup to the `popups-e2e-site-*` pages: the sandbox is shared,
-other pages must never see them. Results 2026-12-11: WordPress 60/60, Joomla 6.2 60/60, Joomla with `plg_system_cache` on
-60/60 (cache hit proven by editing an article in the DB: the old text kept being served).
+other pages must never see them. M5 (2026-12-11): country with `/cdn-cgi/trace` mocked (listed, not listed, 404 = unknown,
+kept for the session, edge `<meta>` wins), analytics into a `dataLayer`, audience as a visitor and
+— with `POPUPS_E2E_LOGIN=user:password` — as a logged-in user.
+
+Results 2026-12-11: WordPress 73/73, Joomla 6.2 73/73 (both with the login check); before M5,
+Joomla with `plg_system_cache` on 60/60 (cache hit proven by editing an article in the DB: the old text kept being served).
 
 Checked once by hand with touch emulation (2026-12-11), not in the suite: exit intent by fast
 scroll up on a touch device.

@@ -53,6 +53,7 @@ namespace Joomla\Database {
 namespace Joomla\CMS\User {
     class User
     {
+        public bool $guest = true;
         public function authorise(string $action, ?string $asset = null): bool {}
     }
 }

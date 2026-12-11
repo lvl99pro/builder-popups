@@ -95,6 +95,71 @@ export const scrollUpDetector = ({ viewport, minDepth = 0.3, windowMs = 400 }) =
 /** Event names typed in the builder: letters, digits and . : _ - only. */
 export const validEventName = (name) => typeof name === 'string' && /^[A-Za-z][\w:.-]{0,60}$/.test(name);
 
+// --- M5: country and analytics -----------------------------------------------------------------
+
+/** Does this popup have a country rule (so the visitor's country must be looked up)? */
+export const needsCountry = (cfg) => (cfg.countries?.show?.length ?? 0) + (cfg.countries?.hide?.length ?? 0) > 0;
+
+/**
+ * Country rule. "Hide" wins; an unknown country (null) fails a "show" list and passes a "hide"
+ * list, so a popup limited to some countries never opens when the country cannot be told.
+ */
+export const countryAllowed = (cfg, country) => {
+  const show = cfg.countries?.show ?? [];
+  const hide = cfg.countries?.hide ?? [];
+  if (country && hide.includes(country)) return false;
+  if (show.length) return Boolean(country) && show.includes(country);
+  return true;
+};
+
+/** Country from Cloudflare's /cdn-cgi/trace body ("loc=BR"); null when absent or unknown (XX). */
+export const countryFromTrace = (text) => {
+  const loc = /^loc=([A-Z]{2})$/m.exec(String(text ?? ''))?.[1] ?? null;
+  return loc && loc !== 'XX' && loc !== 'T1' ? loc : null;
+};
+
+/** Analytics may be sent when there is no consent manager, or when "statistics" was accepted. */
+export const analyticsAllowed = (consent) => {
+  if (!consent || typeof consent.hasConsent !== 'function') return true;
+  try {
+    return consent.hasConsent('statistics') === true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Forwards a popup event to the analytics tools the site already loads. Never loads a tool.
+ * gtag wins over a bare dataLayer (gtag pushes to dataLayer itself: avoid counting twice).
+ * Returns the names of the tools that received it.
+ */
+export const sendAnalytics = (win, name, { key, trigger = '' }) => {
+  const sent = [];
+  const tryTool = (tool, call) => {
+    try {
+      call();
+      sent.push(tool);
+    } catch {
+      // A broken analytics snippet must never break the popup.
+    }
+  };
+  if (typeof win.gtag === 'function') {
+    tryTool('gtag', () => win.gtag('event', `popups_${name}`, { popup_key: key, popup_trigger: trigger }));
+  } else if (Array.isArray(win.dataLayer)) {
+    tryTool('dataLayer', () => win.dataLayer.push({ event: `popups_${name}`, popup_key: key, popup_trigger: trigger }));
+  }
+  if (win._paq && typeof win._paq.push === 'function') {
+    tryTool('matomo', () => win._paq.push(['trackEvent', 'Popups', name, key]));
+  }
+  if (typeof win.plausible === 'function') {
+    tryTool('plausible', () => win.plausible(`Popup ${name}`, { props: { key, trigger } }));
+  }
+  if (win.umami && typeof win.umami.track === 'function') {
+    tryTool('umami', () => win.umami.track(`popups_${name}`, { key, trigger }));
+  }
+  return sent;
+};
+
 const EXIT_MIN_MS = 2000; // ignore exit intent in the first seconds (pointer passing over the tab bar)
 
 const isBackdropClick = (dialog, event) => {
@@ -113,8 +178,15 @@ function start() {
   let current = null; // the open modal popup, if any
   const queue = [];
 
-  const emit = (name, popup, extra = {}) =>
-    document.dispatchEvent(new CustomEvent(`popups:${name}`, { detail: { key: popup.cfg.key, ...extra } }));
+  const lastTrigger = new Map(); // key → trigger of the current opening, for close/convert reports
+  const emit = (name, popup, extra = {}) => {
+    const detail = { key: popup.cfg.key, ...extra };
+    if (name === 'open') lastTrigger.set(popup.cfg.key, extra.trigger ?? '');
+    document.dispatchEvent(new CustomEvent(`popups:${name}`, { detail }));
+    if (popup.cfg.analytics && !popup.cfg.preview && analyticsAllowed(window.yootheme?.consent)) {
+      sendAnalytics(window, name, { key: detail.key, trigger: lastTrigger.get(detail.key) ?? '' });
+    }
+  };
 
   const mount = (popup) => {
     if (popup.dialog) return popup.dialog;
@@ -228,44 +300,84 @@ function start() {
     for (const popup of popups) {
       const { cfg } = popup;
       if (cfg.trigger === 'click' || capped(cfg, env()) || !allowedHere(cfg, { width: window.innerWidth })) continue;
-
-      if (cfg.trigger === 'load') {
-        open(popup, 'load');
-      } else if (cfg.trigger === 'delay') {
-        const fire = () => {
-          // Do not open in a background tab: wait until the visitor comes back.
-          if (document.hidden) {
-            document.addEventListener('visibilitychange', fire, { once: true });
-          } else {
-            open(popup, 'delay');
-          }
-        };
-        setTimeout(fire, cfg.delay * 1000);
-      } else if (cfg.trigger === 'scroll') {
-        const onScroll = () => {
-          const doc = document.documentElement;
-          if (scrollReached(cfg.scroll, { scrollY: window.scrollY, scrollHeight: doc.scrollHeight, viewport: window.innerHeight })) {
-            removeEventListener('scroll', onScroll);
-            open(popup, 'scroll');
-          }
-        };
-        addEventListener('scroll', onScroll, { passive: true });
-        onScroll();
-      } else if (cfg.trigger === 'exit') {
-        armExitIntent(() => open(popup, 'exit'));
-      } else if (cfg.trigger === 'visible') {
-        armVisible(cfg.selector, () => open(popup, 'visible'));
-      } else if (cfg.trigger === 'idle') {
-        armIdle(cfg.idle, () => open(popup, 'idle'));
-      } else if (cfg.trigger === 'event' && validEventName(cfg.event)) {
-        // May fire many times (each form sent): re-check the cap every time.
-        document.addEventListener(cfg.event, (event) => {
-          if (cfg.selector && !matchesSelector(event.target, cfg.selector)) return;
-          if (!capped(cfg, env())) open(popup, 'event');
-        });
+      if (needsCountry(cfg)) {
+        visitorCountry(env().allowed).then((country) => countryAllowed(cfg, country) && arm(popup));
+      } else {
+        arm(popup);
       }
     }
   });
+
+  function arm(popup) {
+    const { cfg } = popup;
+    if (cfg.trigger === 'load') {
+      open(popup, 'load');
+    } else if (cfg.trigger === 'delay') {
+      const fire = () => {
+        // Do not open in a background tab: wait until the visitor comes back.
+        if (document.hidden) {
+          document.addEventListener('visibilitychange', fire, { once: true });
+        } else {
+          open(popup, 'delay');
+        }
+      };
+      setTimeout(fire, cfg.delay * 1000);
+    } else if (cfg.trigger === 'scroll') {
+      const onScroll = () => {
+        const doc = document.documentElement;
+        if (scrollReached(cfg.scroll, { scrollY: window.scrollY, scrollHeight: doc.scrollHeight, viewport: window.innerHeight })) {
+          removeEventListener('scroll', onScroll);
+          open(popup, 'scroll');
+        }
+      };
+      addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+    } else if (cfg.trigger === 'exit') {
+      armExitIntent(() => open(popup, 'exit'));
+    } else if (cfg.trigger === 'visible') {
+      armVisible(cfg.selector, () => open(popup, 'visible'));
+    } else if (cfg.trigger === 'idle') {
+      armIdle(cfg.idle, () => open(popup, 'idle'));
+    } else if (cfg.trigger === 'event' && validEventName(cfg.event)) {
+      // May fire many times (each form sent): re-check the cap every time.
+      document.addEventListener(cfg.event, (event) => {
+        if (cfg.selector && !matchesSelector(event.target, cfg.selector)) return;
+        if (!capped(cfg, env())) open(popup, 'event');
+      });
+    }
+  }
+}
+
+const COUNTRY_KEY = 'popups:country';
+const TRACE_TIMEOUT_MS = 1500;
+let countryLookup = null;
+
+/**
+ * The visitor's country, looked up once per page: a <meta name="popups-country"> added by an
+ * edge worker, else Cloudflare's /cdn-cgi/trace (same origin, never cached). Kept for the session
+ * only when storage is allowed. Resolves to null when it cannot be told.
+ */
+function visitorCountry(storageOk) {
+  countryLookup ??= (async () => {
+    const meta = document.querySelector('meta[name="popups-country"]')?.content?.trim().toUpperCase();
+    if (meta && /^[A-Z]{2}$/.test(meta)) return meta;
+    const session = storageOk ? safe(() => window.sessionStorage) : null;
+    const cached = safe(() => session?.getItem(COUNTRY_KEY));
+    if (cached) return cached === '-' ? null : cached;
+    let country = null;
+    try {
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), TRACE_TIMEOUT_MS);
+      const res = await fetch('/cdn-cgi/trace', { cache: 'no-store', credentials: 'omit', signal: abort.signal });
+      clearTimeout(timer);
+      if (res.ok) country = countryFromTrace(await res.text());
+    } catch {
+      // Not behind Cloudflare, offline or blocked: unknown country.
+    }
+    safe(() => session?.setItem(COUNTRY_KEY, country ?? '-'));
+    return country;
+  })();
+  return countryLookup;
 }
 
 const matchesSelector = (target, selector) => {

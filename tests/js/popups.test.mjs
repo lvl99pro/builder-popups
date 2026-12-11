@@ -147,3 +147,59 @@ test('validEventName', async () => {
   assert.equal(validEventName('a b'), false);
   assert.equal(validEventName(undefined), false);
 });
+
+// --- M5 ----------------------------------------------------------------------------------------
+import { analyticsAllowed, countryAllowed, countryFromTrace, needsCountry, sendAnalytics } from '../../modules/popups/assets/popups.js';
+
+test('countryAllowed: show list, hide list, unknown country', () => {
+  const show = { countries: { show: ['BR', 'PT'], hide: [] } };
+  const hide = { countries: { show: [], hide: ['US'] } };
+  const both = { countries: { show: ['BR'], hide: ['BR'] } };
+  assert.equal(countryAllowed(show, 'BR'), true);
+  assert.equal(countryAllowed(show, 'US'), false);
+  assert.equal(countryAllowed(show, null), false, 'unknown country fails a show list');
+  assert.equal(countryAllowed(hide, 'US'), false);
+  assert.equal(countryAllowed(hide, 'BR'), true);
+  assert.equal(countryAllowed(hide, null), true, 'unknown country passes a hide list');
+  assert.equal(countryAllowed(both, 'BR'), false, 'hide wins');
+  assert.equal(countryAllowed({}, null), true, 'old configs pass');
+  assert.equal(needsCountry({}), false);
+  assert.equal(needsCountry(show), true);
+});
+
+test('countryFromTrace reads loc= and ignores unknown codes', () => {
+  assert.equal(countryFromTrace('fl=1\nip=203.0.113.9\nloc=BR\ntls=TLSv1.3\n'), 'BR');
+  assert.equal(countryFromTrace('loc=XX\n'), null);
+  assert.equal(countryFromTrace('loc=T1\n'), null, 'Tor');
+  assert.equal(countryFromTrace('<html>not a trace</html>'), null);
+  assert.equal(countryFromTrace(undefined), null);
+});
+
+test('analyticsAllowed follows the statistics category', () => {
+  assert.equal(analyticsAllowed(undefined), true);
+  assert.equal(analyticsAllowed({ hasConsent: (c) => c === 'statistics' }), true);
+  assert.equal(analyticsAllowed({ hasConsent: (c) => c === 'functional' }), false);
+  assert.equal(analyticsAllowed({ hasConsent: () => { throw new Error('x'); } }), false);
+});
+
+test('sendAnalytics forwards to the tools present, gtag before dataLayer', () => {
+  const calls = [];
+  const win = {
+    dataLayer: [],
+    gtag: (...a) => calls.push(['gtag', ...a]),
+    _paq: { push: (a) => calls.push(['matomo', ...a]) },
+    plausible: (...a) => calls.push(['plausible', ...a]),
+    umami: { track: (...a) => calls.push(['umami', ...a]) },
+  };
+  assert.deepEqual(sendAnalytics(win, 'open', { key: 'popups-a', trigger: 'delay' }), ['gtag', 'matomo', 'plausible', 'umami']);
+  assert.equal(win.dataLayer.length, 0, 'no double count through dataLayer when gtag exists');
+  assert.deepEqual(calls[0], ['gtag', 'event', 'popups_open', { popup_key: 'popups-a', popup_trigger: 'delay' }]);
+  assert.deepEqual(calls[1], ['matomo', 'trackEvent', 'Popups', 'open', 'popups-a']);
+
+  const gtm = { dataLayer: [] };
+  assert.deepEqual(sendAnalytics(gtm, 'convert', { key: 'popups-b' }), ['dataLayer']);
+  assert.deepEqual(gtm.dataLayer[0], { event: 'popups_convert', popup_key: 'popups-b', popup_trigger: '' });
+
+  assert.deepEqual(sendAnalytics({}, 'open', { key: 'k' }), [], 'nothing present: nothing sent');
+  assert.deepEqual(sendAnalytics({ plausible: () => { throw new Error('broken'); } }, 'open', { key: 'k' }), [], 'a broken tool is skipped');
+});

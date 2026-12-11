@@ -6,7 +6,7 @@ triggers, frequency caps and accessible defaults. Everything open source (GPL-2.
 Spec: [`../docs/specs/popup-element.md`](../docs/specs/popup-element.md) ·
 Spike: [`spike/README.md`](spike/README.md)
 
-## Status — M0–M4: WordPress and Joomla (inline element, site-wide popups, triggers, layouts)
+## Status — M0–M5: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, analytics, audience, country)
 
 | Works | Not yet |
 |---|---|
@@ -16,7 +16,10 @@ Spike: [`spike/README.md`](spike/README.md)
 | Frequency: every view, once per session, every N days, stop after `[data-popups-convert]` | Menu-item rules on Joomla (URL patterns cover them for now) |
 | **Site-wide popups**: WordPress: Appearance → Site-wide popups opens the builder on a private page. Joomla: plugin settings → *Manage site-wide popups* opens the builder on an unpublished article (alias `popups-site-wide`). Their Popup elements render on the whole site | Post type / taxonomy / language rules; priority between popups |
 | **Rules**: show/hide on URL patterns (server, cache-safe), devices and start date (browser), end date (both); dates are read in the site timezone | Translations of the few UI strings ("Close", "Preview") |
-| Consent-aware storage; automatic modals wait for YOOtheme's consent banner | |
+| Consent-aware storage; automatic modals wait for YOOtheme's consent banner | Country lookup against a real Cloudflare zone (e2e mocks `/cdn-cgi/trace`) |
+| **Audience** (M5): everyone / only visitors not logged in / only logged-in users, decided on the server (page caches never serve logged-in users) | Roles (e.g. only customers); the new M5 fields were not opened in the builder UI yet |
+| **Country** (M5): show / hide lists, read in the browser from Cloudflare's `/cdn-cgi/trace` or a `<meta name="popups-country">` injected at the edge; unknown country → show-list popups stay closed | |
+| **Analytics** (M5, opt-in per popup): open / close / convert forwarded to the site's own GTM / gtag, Matomo, Plausible or Umami; with YOOtheme's consent banner only after "statistics" is accepted | |
 | Content inert in `<template>`; assets only where a popup renders, versioned by content hash | |
 | One modal at a time (queue); popup-in-popup removed on the site, warned in the customizer | |
 | Customizer: inline card per popup + **Preview** button that opens the real dialog | |
@@ -24,7 +27,7 @@ Spike: [`spike/README.md`](spike/README.md)
 | **Static export (Bifrost)**: the full e2e suite passes on an exported copy (42/42, 2026-12-11) | |
 | **Page cache (WP Super Cache 3.1.5)**: 42/42 with the cache on; popups open on HTML verified as served from the cache | |
 | **Form Bridge** end to end (2026-12-11): a real bridged CF7 form sends, `bfforms:sent` opens the popup (`tests/e2e/run.sh form-bridge`, 7/7) | |
-| **Joomla 6.2** (M4): the same e2e checks pass (60/60, 2026-12-11), also with the core page cache (`plg_system_cache`) on; admin page → customizer opens the builder on the site-wide article | |
+| **Joomla 6.2** (M4): the same e2e checks pass (73/73 with M5, 2026-12-11), also with the core page cache (`plg_system_cache`) on; admin page → customizer opens the builder on the site-wide article | |
 
 ## Before pushing
 
