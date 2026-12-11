@@ -1,21 +1,24 @@
 # e2e checks
 
-Browser checks run with `playwright-cli run-code` against the local WordPress sandbox
-(`../page-builder/sandbox`, http://localhost:8080). Headless, own session `popups-e2e`,
+Browser checks run with `playwright-cli run-code` against a local Docker Compose sandbox with
+YOOtheme Pro (not part of this repository: YOOtheme Pro is commercial). The commands assume
+`SANDBOX` points at its compose directory, compose project `yootheme-lab`, services `wordpress`
+(http://localhost:8080), `wp-cli` (profile `tools`), `joomla` (http://localhost:8090) and
+`joomla-db`. Headless, own session `popups-e2e`,
 scoped to this repository by `.playwright/`.
 
 ```bash
 # 1. build and copy the plugin into the sandbox, then activate it
 bin/build.sh wordpress 0.1.0-dev
-cid=$(docker compose -p yootheme-lab -f ../page-builder/sandbox/docker-compose.yml ps -q wordpress)
+cid=$(docker compose -p yootheme-lab -f $SANDBOX/docker-compose.yml ps -q wordpress)
 docker cp dist/wordpress/popups "$cid":/var/www/html/wp-content/plugins/popups
 docker exec "$cid" chown -R www-data:www-data /var/www/html/wp-content/plugins/popups
-docker compose -p yootheme-lab -f ../page-builder/sandbox/docker-compose.yml --profile tools \
+docker compose -p yootheme-lab -f $SANDBOX/docker-compose.yml --profile tools \
   run --rm -T wp-cli wp plugin activate popups
 
 # 2. fixtures (pages popups-e2e-*); the wp-cli container only shares /var/www/html
 docker cp tests/e2e/fixtures.php "$cid":/var/www/html/popups-fixtures.php
-docker compose -p yootheme-lab -f ../page-builder/sandbox/docker-compose.yml --profile tools \
+docker compose -p yootheme-lab -f $SANDBOX/docker-compose.yml --profile tools \
   run --rm -T wp-cli wp eval-file /var/www/html/popups-fixtures.php
 docker exec "$cid" rm -f /var/www/html/popups-fixtures.php
 
@@ -47,13 +50,12 @@ scenario (alias `popups-e2e-*`, builder JSON in `fulltext`, plain mysqli) plus t
 
 ```bash
 bin/build.sh joomla 0.1.0-dev
-sandbox=../page-builder/sandbox
-jc=$(docker compose -p yootheme-lab -f $sandbox/docker-compose.yml ps -q joomla)
+jc=$(docker compose -p yootheme-lab -f $SANDBOX/docker-compose.yml ps -q joomla)
 docker cp dist/popups-joomla-0.1.0-dev.zip "$jc":/var/www/html/tmp/popups-joomla.zip
-docker compose -p yootheme-lab -f $sandbox/docker-compose.yml exec -T -u www-data joomla \
+docker compose -p yootheme-lab -f $SANDBOX/docker-compose.yml exec -T -u www-data joomla \
   php cli/joomla.php extension:install --path=tmp/popups-joomla.zip
 # first install only: enable the plugin
-docker compose -p yootheme-lab -f $sandbox/docker-compose.yml exec -T joomla-db mariadb -uapp -papp-local joomla \
+docker compose -p yootheme-lab -f $SANDBOX/docker-compose.yml exec -T joomla-db mariadb -u"$JOOMLA_DB_USER" -p"$JOOMLA_DB_PASSWORD" joomla \
   -e "UPDATE joom_extensions SET enabled=1 WHERE type='plugin' AND folder='system' AND element='popups'"
 docker cp tests/e2e/joomla-fixtures.php "$jc":/tmp/popups-joomla-fixtures.php
 docker exec "$jc" php /tmp/popups-joomla-fixtures.php reset > /tmp/popups-joomla-urls.json
@@ -66,9 +68,10 @@ the Joomla fixtures use `*/popups-e2e-site-a*` patterns.
 
 ## Against a static export (Bifrost)
 
-Install `../exporter/connectors/wordpress/static-export-connector` in the sandbox, generate a
+Install the static exporter's WordPress connector (`static-export-connector`, from the separate
+Bifrost project) in the sandbox, generate a
 token (`wp static-export token generate`), export with
-`../exporter/engine/bin/exporter export --origin http://localhost:8080 --public-url http://localhost:8099 --out <dir> --worker-dir none`,
+`exporter export --origin http://localhost:8080 --public-url http://localhost:8099 --out <dir> --worker-dir none`,
 serve `<dir>/site` on 127.0.0.1:8099 (`python3 -m http.server`), then:
 
 ```bash

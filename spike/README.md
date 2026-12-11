@@ -3,7 +3,7 @@
 Throwaway WordPress plugin that proves a third-party YOOtheme Pro builder element can be a
 **popup whose body is a full nested builder layout**, rendered as a native `<dialog>`.
 
-Tested on the local sandbox (`page-builder/sandbox`, YOOtheme Pro 5.0.58, WordPress, :8080).
+Tested on the local sandbox (YOOtheme Pro 5.0.58, WordPress, :8080).
 Fixtures: `tests/fixtures.php` (pages `ytp-spike-delay` and `ytp-spike-click`).
 
 ## How it works

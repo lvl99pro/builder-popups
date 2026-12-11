@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the browser checks against the local WordPress sandbox (page-builder/sandbox, :8080).
+# Runs the browser checks against the local sandbox (WordPress :8080 by default; see tests/e2e/README.md).
 # Prerequisites: plugin built and active, fixtures loaded (see tests/e2e/README.md).
 # Uses its own headless playwright-cli session and closes only that session.
 #

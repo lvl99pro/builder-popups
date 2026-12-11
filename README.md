@@ -3,8 +3,9 @@
 Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
 triggers, frequency caps and accessible defaults. Everything open source (GPL-2.0-or-later).
 
-Spec: [`../docs/specs/popup-element.md`](../docs/specs/popup-element.md) ·
-Spike: [`spike/README.md`](spike/README.md)
+- **Status:** 0.1.0-dev, not released yet. WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.1+.
+- **Licence:** GPL-2.0-or-later. YOOtheme Pro is not included; see `NOTICE`.
+- **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
 ## Status — M0–M5: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, analytics, audience, country)
 
@@ -13,7 +14,7 @@ Spike: [`spike/README.md`](spike/README.md)
 | **Popup** element: nested builder layout; tabs Content / Settings / Rules / Advanced | Form Bridge on Joomla (its Joomla side is untested in the Forms plugin itself) |
 | Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | Joomla static export: not tested |
 | Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`, Form Bridge `bfforms:sent`) | Page-cache plugins that rewrite HTML/JS (WP Rocket "delay JS", LiteSpeed, W3TC minify): not tested |
-| Frequency: every view, once per session, every N days, stop after `[data-popups-convert]` | Menu-item rules on Joomla (URL patterns cover them for now) |
+| Frequency: every view, once per session, every N days, stop after `[data-popups-convert]` | |
 | **Site-wide popups**: WordPress: Appearance → Site-wide popups opens the builder on a private page. Joomla: plugin settings → *Manage site-wide popups* opens the builder on an unpublished article (alias `popups-site-wide`). Their Popup elements render on the whole site | Post type / taxonomy / language rules; priority between popups |
 | **Rules**: show/hide on URL patterns and, on Joomla, **menu items** picked from a list of every menu (server, cache-safe), devices and start date (browser), end date (both); dates are read in the site timezone | Translations of the few UI strings ("Close", "Preview") |
 | Consent-aware storage; automatic modals wait for YOOtheme's consent banner | Country rule outside Brazil on real Cloudflare (live test ran from BR only) |
@@ -75,6 +76,12 @@ bin/build.sh all 0.1.0       # dist/popups-{wordpress,joomla}-0.1.0.zip
 tests/e2e/run.sh             # needs the sandbox, see tests/e2e/README.md
 ```
 
+## Install (until the first release)
+
+Build the packages (`bin/build.sh all 0.1.0`), then install `dist/popups-wordpress-0.1.0.zip`
+(Plugins → Add New → Upload) or `dist/popups-joomla-0.1.0.zip` (System → Install → Extensions)
+and enable it. YOOtheme Pro must be the active theme / template; without it the plugin stays inert.
+
 ## Markup contract (for themes and integrations)
 
 - `template[data-popups="<key>"]` holds `dialog.popups-dialog` until the popup opens; the
@@ -83,3 +90,8 @@ tests/e2e/run.sh             # needs the sandbox, see tests/e2e/README.md
 - Inside a popup: `[data-popups-close]` closes it, `[data-popups-convert]` records a conversion.
 - Anywhere on the page: `a[href="#<key>"]` or `[data-popups-open="<key>"]` opens it. The key is
   `popups-<slug>` when "Popup key" is set in the Advanced tab, otherwise a hash of label + settings.
+
+---
+
+Independent project, not affiliated with or endorsed by YOOtheme GmbH. YOOtheme and YOOtheme Pro
+are trademarks of YOOtheme GmbH.
