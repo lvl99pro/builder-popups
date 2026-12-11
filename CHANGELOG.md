@@ -2,13 +2,17 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-11
 
 ### Added
 
 - **Translations:** German, Spanish and French, for the builder's labels, the site's strings and
   the admin pages, plus the Joomla plugin name and options (`de-DE`, `es-ES`, `fr-FR`). Terms
-  follow YOOtheme Pro's own translations.
+  follow YOOtheme Pro's own translations. Checked on screen with the official WordPress and
+  Joomla language packs: the builder follows the admin language, the customizer card and the
+  site follow the site language.
+
+No setting or stored key changes: upgrading keeps every popup and frequency cap.
 
 ## [0.3.0] - 2026-12-11
 
@@ -114,6 +118,7 @@ First release, for WordPress and Joomla.
 
 Tested with YOOtheme Pro 5.0.56 on WordPress 7.1 and Joomla 6.2, PHP 8.4.
 
+[0.4.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.4.0
 [0.3.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.3.0
 [0.2.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.2.0
 [0.1.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.1.0
