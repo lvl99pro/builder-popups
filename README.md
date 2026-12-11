@@ -40,6 +40,17 @@ opengrep scan --config p/php --config p/javascript --config p/secrets \
 
 `gitleaks` runs as a pre-commit hook (`.pre-commit-config.yaml`); e2e: `tests/e2e/README.md`.
 
+CI (`.github/workflows/ci.yml`: `composer check` + both builds; actions pinned by SHA, read-only
+token) is checked locally before any push:
+
+```bash
+actionlint && zizmor --offline --persona pedantic .github/workflows
+act -j check -P ubuntu-latest=catthehacker/ubuntu:act-latest --container-options "--cpuset-cpus=0-7"
+```
+
+The browser e2e needs YOOtheme Pro (commercial), so it stays local. Dependency updates:
+`renovate.json` (minimum release age 7 days, action digests pinned).
+
 ## Layout
 
 ```
