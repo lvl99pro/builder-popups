@@ -146,7 +146,7 @@ export const analyticsAllowed = (consent) => {
  * gtag wins over a bare dataLayer (gtag pushes to dataLayer itself: avoid counting twice).
  * Returns the names of the tools that received it.
  */
-export const sendAnalytics = (win, name, { key, trigger = '' }) => {
+export const sendAnalytics = (win, name, { key, trigger = '', test = '' }) => {
   const sent = [];
   const tryTool = (tool, call) => {
     try {
@@ -157,20 +157,110 @@ export const sendAnalytics = (win, name, { key, trigger = '' }) => {
     }
   };
   if (typeof win.gtag === 'function') {
-    tryTool('gtag', () => win.gtag('event', `popups_${name}`, { popup_key: key, popup_trigger: trigger }));
+    tryTool('gtag', () => win.gtag('event', `popups_${name}`, { popup_key: key, popup_trigger: trigger, ...(test && { popup_test: test }) }));
   } else if (Array.isArray(win.dataLayer)) {
-    tryTool('dataLayer', () => win.dataLayer.push({ event: `popups_${name}`, popup_key: key, popup_trigger: trigger }));
+    tryTool('dataLayer', () => win.dataLayer.push({ event: `popups_${name}`, popup_key: key, popup_trigger: trigger, ...(test && { popup_test: test }) }));
   }
   if (win._paq && typeof win._paq.push === 'function') {
-    tryTool('matomo', () => win._paq.push(['trackEvent', 'Popups', name, key]));
+    tryTool('matomo', () => win._paq.push(['trackEvent', test ? `Popups: ${test}` : 'Popups', name, key]));
   }
   if (typeof win.plausible === 'function') {
-    tryTool('plausible', () => win.plausible(`Popup ${name}`, { props: { key, trigger } }));
+    tryTool('plausible', () => win.plausible(`Popup ${name}`, { props: { key, trigger, ...(test && { test }) } }));
   }
   if (win.umami && typeof win.umami.track === 'function') {
-    tryTool('umami', () => win.umami.track(`popups_${name}`, { key, trigger }));
+    tryTool('umami', () => win.umami.track(`popups_${name}`, { key, trigger, ...(test && { test }) }));
   }
   return sent;
+};
+
+// --- 0.3: links, Google-safe mode, A/B tests, traffic source ------------------------------------
+
+/** Triggers opened by the visitor (a click or a link): never capped, never delayed. */
+export const isManual = (trigger) => trigger === 'click' || trigger === 'link';
+
+/**
+ * The popup key a link points to, when it points to this page: "#key", "/this-page#key" or the
+ * full URL of this page with "#key". Links to another page return null (the browser follows them
+ * and that page opens the popup from its own hash).
+ */
+export const keyFromHref = (href, here) => {
+  if (typeof href !== 'string' || !href.includes('#')) return null;
+  try {
+    const url = new URL(href, here);
+    const current = new URL(here);
+    if (url.origin !== current.origin || url.pathname !== current.pathname || url.hash.length < 2) return null;
+    return decodeURIComponent(url.hash.slice(1));
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Google-safe mode: on phones, a modal opened automatically would cover the content (an
+ * "intrusive interstitial" for Google). It opens as a non-blocking bottom bar instead; a popup the
+ * visitor asked for (click, link) keeps its layout.
+ */
+export const mobileSafe = (cfg, { width, trigger }) =>
+  Boolean(cfg.mobileSafe) && isModal(cfg) && !isManual(trigger) && deviceFor(width) === 'mobile';
+
+/**
+ * A/B test: picks one variation for a visitor from a sticky random number r in [0, 1). Variations
+ * are sorted by key so the pick does not depend on their order on the page; weights default to 1.
+ */
+export const pickVariant = (variants, r) => {
+  const sorted = [...variants].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const weights = sorted.map((v) => Math.max(1, Number(v.weight) || 1));
+  const total = weights.reduce((sum, w) => sum + w, 0);
+  let point = Math.min(Math.max(Number(r) || 0, 0), 0.999999) * total;
+  for (let i = 0; i < sorted.length; i++) {
+    point -= weights[i];
+    if (point < 0) return sorted[i].key;
+  }
+  return sorted.at(-1)?.key ?? null;
+};
+
+/** Query parameters that mark a new visit from a campaign (they replace the remembered source). */
+const CAMPAIGN_PARAM = /^(utm_[a-z]+|gclid|fbclid|msclkid|ttclid|ref)$/;
+
+/**
+ * Where the visitor came from: campaign parameters of the landing URL and the external referrer
+ * host. A page with neither keeps the remembered source (moving around the site is not a new
+ * visit); a page with either starts a new one.
+ */
+export const trafficSource = ({ search = '', referrer = '', host = '' }, stored = null) => {
+  const params = {};
+  for (const [name, value] of new URLSearchParams(search)) {
+    const key = name.toLowerCase();
+    if (CAMPAIGN_PARAM.test(key) && Object.keys(params).length < 20) params[key] = value.toLowerCase().slice(0, 100);
+  }
+  let ref = null;
+  try {
+    const hostname = new URL(referrer).hostname.toLowerCase();
+    if (hostname && hostname !== String(host).toLowerCase()) ref = hostname;
+  } catch {
+    // No referrer, or not a URL.
+  }
+  if (Object.keys(params).length || ref) return { params, referrer: ref };
+  return stored && typeof stored === 'object' ? { params: stored.params ?? {}, referrer: stored.referrer ?? null } : { params: {}, referrer: null };
+};
+
+const glob = (pattern, value) =>
+  new RegExp(`^${pattern.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(value);
+
+/** One rule [name, pattern]: "*" = any value; the referrer also matches its subdomains. */
+export const sourceMatches = ([name, pattern], source) => {
+  const value = name === 'referrer' ? source?.referrer : source?.params?.[name];
+  if (!value) return false;
+  if (pattern === '*' || glob(pattern, value)) return true;
+  return name === 'referrer' && value.endsWith(`.${pattern}`);
+};
+
+/** Traffic-source rule. "Hide" wins; a visitor without the value fails "show" and passes "hide". */
+export const sourceAllowed = (cfg, source) => {
+  const show = cfg.sources?.show ?? [];
+  const hide = cfg.sources?.hide ?? [];
+  if (hide.some((rule) => sourceMatches(rule, source))) return false;
+  return !show.length || show.some((rule) => sourceMatches(rule, source));
 };
 
 const EXIT_MIN_MS = 2000; // ignore exit intent in the first seconds (pointer passing over the tab bar)
@@ -195,11 +285,11 @@ function start() {
 
   const lastTrigger = new Map(); // key → trigger of the current opening, for close/convert reports
   const emit = (name, popup, extra = {}) => {
-    const detail = { key: popup.cfg.key, ...extra };
+    const detail = { key: popup.cfg.key, ...(popup.cfg.test && { test: popup.cfg.test }), ...extra };
     if (name === 'open') lastTrigger.set(popup.cfg.key, extra.trigger ?? '');
     document.dispatchEvent(new CustomEvent(`popups:${name}`, { detail }));
     if (popup.cfg.analytics && !popup.cfg.preview && analyticsAllowed(window.yootheme?.consent)) {
-      sendAnalytics(window, name, { key: detail.key, trigger: lastTrigger.get(detail.key) ?? '' });
+      sendAnalytics(window, name, { key: detail.key, trigger: lastTrigger.get(detail.key) ?? '', test: popup.cfg.test ?? '' });
     }
   };
 
@@ -248,8 +338,9 @@ function start() {
   };
 
   const open = (popup, trigger, opener = null, now = false) => {
-    const modal = isModal(popup.cfg);
-    const automatic = trigger !== 'click';
+    const safeMode = mobileSafe(popup.cfg, { width: window.innerWidth, trigger });
+    const modal = isModal(popup.cfg) && !safeMode;
+    const automatic = !isManual(trigger);
     // Never cover YOOtheme's consent banner with an automatic modal: wait for the visitor's choice.
     if (modal && automatic && consentBannerVisible()) {
       whenConsentBannerGone(() => open(popup, trigger, opener));
@@ -270,6 +361,7 @@ function start() {
     }
     const dialog = mount(popup);
     if (!dialog || dialog.open) return;
+    dialog.classList.toggle('popups-dialog--safe', safeMode);
 
     popup.opener = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     if (modal) {
@@ -304,14 +396,28 @@ function start() {
     if (template) popups.push({ cfg, template, dialog: null, opener: null });
   }
 
-  // Manual openers work for every popup: links to #key and [data-popups-open="key"].
+  // A/B tests: one variation per visitor and test, sticky (see variantFor).
+  const chosen = new Map();
+  for (const popup of popups) {
+    const { test } = popup.cfg;
+    if (!test || chosen.has(test)) continue;
+    const variants = popups.filter((p) => p.cfg.test === test).map((p) => ({ key: p.cfg.key, weight: p.cfg.weight }));
+    chosen.set(test, pickVariant(variants, variantNumber(test, env())));
+  }
+  const inTest = (popup) => !popup.cfg.test || chosen.get(popup.cfg.test) === popup.cfg.key;
+
+  // Manual openers work for every popup: links to #key (also "/this-page#key") and
+  // [data-popups-open="key"]. Capture phase: YOOtheme puts uk-scroll on menu links with a "#", and
+  // UIkit's handler (on document too) would scroll to the top unless the event is already handled.
   document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
+    const link = target.closest('a[href*="#"]');
+    const linked = link ? keyFromHref(link.getAttribute('href'), location.href) : null;
     for (const popup of popups) {
       const { key, trigger, selector } = popup.cfg;
-      let opener = target.closest(`[data-popups-open="${CSS.escape(key)}"], a[href="#${CSS.escape(key)}"]`);
-      if (!opener && trigger === 'click' && selector) {
+      let opener = linked === key ? link : target.closest(`[data-popups-open="${CSS.escape(key)}"]`);
+      if (!opener && trigger === 'click' && selector && inTest(popup)) {
         try {
           opener = target.closest(selector);
         } catch {
@@ -319,18 +425,26 @@ function start() {
         }
       }
       if (opener) {
-        if (opener.matches('a[href^="#"]')) event.preventDefault();
+        if (opener.matches('a[href*="#"]')) event.preventDefault();
         open(popup, 'click', opener);
         return;
       }
     }
-  });
+  }, true);
+
+  // "page#key" from another page or a newsletter: open that popup on arrival.
+  const fromHash = keyFromHref(location.hash, location.href);
+  const linkedPopup = fromHash ? popups.find((p) => p.cfg.key === fromHash) : null;
+  if (linkedPopup) open(linkedPopup, 'link');
+
+  const source = visitorSource(env().allowed);
 
   // Arm automatic triggers only once the consent manager knows whether its banner will show.
   afterConsentInit(() => {
     for (const popup of popups) {
       const { cfg } = popup;
-      if (cfg.trigger === 'click' || capped(cfg, env()) || !allowedHere(cfg, { width: window.innerWidth })) continue;
+      if (cfg.trigger === 'click' || popup === linkedPopup || !inTest(popup)) continue;
+      if (capped(cfg, env()) || !allowedHere(cfg, { width: window.innerWidth }) || !sourceAllowed(cfg, source)) continue;
       if (needsCountry(cfg)) {
         visitorCountry(env().allowed).then((country) => countryAllowed(cfg, country) && arm(popup));
       } else {
@@ -377,6 +491,31 @@ function start() {
       });
     }
   }
+}
+
+const SOURCE_KEY = 'popups:source';
+
+/**
+ * The visitor's random number for an A/B test, in [0, 1): kept for good with consent for
+ * functional storage, for the session without it (no storage: a new pick per page view).
+ */
+function variantNumber(test, { local, session, allowed }) {
+  const store = allowed ? local : session;
+  const name = `popups:ab:${test}`;
+  const kept = Number(safe(() => store?.getItem(name)));
+  if (kept > 0 && kept < 1) return kept;
+  const r = Math.random() || 0.5;
+  safe(() => store?.setItem(name, String(r)));
+  return r;
+}
+
+/** The traffic source of this visit, remembered for the session when storage is allowed. */
+function visitorSource(storageOk) {
+  const session = storageOk ? safe(() => window.sessionStorage) : null;
+  const stored = safe(() => JSON.parse(session?.getItem(SOURCE_KEY) ?? 'null'));
+  const source = trafficSource({ search: location.search, referrer: document.referrer, host: location.hostname }, stored);
+  safe(() => session?.setItem(SOURCE_KEY, JSON.stringify(source)));
+  return source;
 }
 
 const COUNTRY_KEY = 'popups:country';

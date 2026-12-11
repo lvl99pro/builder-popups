@@ -213,6 +213,37 @@ $pages['audience'] = $upsert('popups-e2e-audience', 'Popups e2e Audience', $page
     $popup(['title' => 'Customers only', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'customers', 'audience' => 'members', 'roles' => 'customer'], [$headline('E2E-CUSTOMERS')]),
 ]));
 
+// --- 0.3 (same scenarios as joomla-fixtures.php) ------------------------------------------------
+$scenarios03 = [
+    // 0.3: any link to #key (a YOOtheme Button element, a uk-scroll menu-style link, a full URL of
+    // this page), and page#key on arrival. Tall spacer: uk-scroll must not jump to the top.
+    'links' => [$host,
+        $node('button', [], [$node('button_item', ['content' => 'Open via button', 'link' => '#popups-link-a'])]),
+        $node('image', ['image' => '/popups-e2e-image.svg', 'image_alt' => 'Open via image', 'link' => '#popups-link-a']),
+        $node('panel', ['title' => 'Open via panel', 'content' => 'Panel card', 'link' => '#popups-link-a', 'panel_link' => true]),
+        $html('<div style="height: 1500px"></div><a href="#popups-link-a" uk-scroll class="scroll-link">Scroll link</a> <a href="#" class="self-link">Self link</a> <a href="#popups-e2e-nothing" class="plain-anchor">Plain anchor</a>'),
+        $popup(['title' => 'Linked popup', 'trigger' => 'click', 'popup_key' => 'link-a'], [$headline('E2E-LINKED')]),
+    ],
+    // 0.3: Google-safe mode — a load modal becomes a bottom bar on phones, not for a click.
+    'safe' => [$host,
+        $html('<button type="button" data-popups-open="popups-safe" class="data-open">Open safe</button>'),
+        $popup(['title' => 'Safe offer', 'trigger' => 'load', 'popup_key' => 'safe', 'mobile_safe' => true] + $always, [$headline('E2E-SAFE')]),
+    ],
+    // 0.3: A/B test — two variations (3:1), analytics carry the test name.
+    'ab' => [$host,
+        $popup(['title' => 'Variant A', 'trigger' => 'load', 'popup_key' => 'ab-a', 'ab_test' => 'e2e-ab', 'ab_weight' => 3, 'analytics' => true] + $always, [$headline('E2E-AB-A')]),
+        $popup(['title' => 'Variant B', 'trigger' => 'load', 'popup_key' => 'ab-b', 'ab_test' => 'e2e-ab', 'analytics' => true] + $always, [$headline('E2E-AB-B')]),
+    ],
+    // 0.3: traffic source rules, decided in the browser and kept for the session.
+    'source' => [$host,
+        $popup(['title' => 'Newsletter readers', 'layout' => 'slide-in-right', 'trigger' => 'load', 'popup_key' => 'src-news', 'sources_show' => "utm_source=e2e-news*\nreferrer=example.org"] + $always, [$headline('E2E-SRC-NEWS')]),
+        $popup(['title' => 'Not for ads', 'layout' => 'bar-bottom', 'trigger' => 'load', 'popup_key' => 'src-noads', 'sources_hide' => 'utm_medium=cpc'] + $always, [$headline('E2E-SRC-NOADS')]),
+    ],
+];
+foreach ($scenarios03 as $slug => $elements) {
+    $pages[$slug] = $upsert("popups-e2e-{$slug}", "Popups e2e {$slug}", $page($elements));
+}
+
 // --- Site-wide popups (M2). Every popup is limited to /popups-e2e-site-* so the shared sandbox's
 // other pages never see them.
 $pages['siteA'] = $upsert('popups-e2e-site-a', 'Popups e2e Site A', $page([$host]));

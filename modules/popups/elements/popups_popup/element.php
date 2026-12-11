@@ -55,6 +55,8 @@ return [
         'analytics' => false,
         'priority' => 0,
         'skip_if_shown' => false,
+        'mobile_safe' => false,
+        'ab_weight' => 1,
     ],
     'placeholder' => [],
     'templates' => [
@@ -198,6 +200,12 @@ return [
             'description' => 'Tick it on every popup to show at most one modal popup per page view. Popups opened by a click always open.',
             'enable' => "layout == 'modal' || layout == 'fullscreen'",
         ],
+        'mobile_safe' => [
+            'type' => 'checkbox',
+            'text' => 'Google-safe on phones',
+            'description' => 'On phones, a popup that opens by itself shows as a bar at the bottom instead of covering the page. Google may rank pages lower when a popup covers the content right after the visitor arrives. Opened by a click or a link, the popup keeps its layout.',
+            'enable' => "layout == 'modal' || layout == 'fullscreen'",
+        ],
         'show_on' => [
             'label' => 'Show on URLs',
             'type' => 'textarea',
@@ -272,6 +280,18 @@ return [
                 ? 'Optional. Show only in these site languages: <code>pt</code> matches every Portuguese, <code>pt-BR</code> only Brazilian.'
                 : 'Optional. Show only in these languages (Polylang, WPML or the site language): <code>pt</code> matches every Portuguese, <code>pt_BR</code> only Brazilian.',
         ],
+        'sources_show' => [
+            'label' => 'Show for traffic sources',
+            'type' => 'textarea',
+            'attrs' => ['rows' => 3, 'placeholder' => "utm_source=newsletter\nutm_campaign=black-friday*\nreferrer=google.com"],
+            'description' => 'Optional. One rule per line: a campaign parameter (<code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>gclid</code>…) or <code>referrer</code> (the site the visitor came from, subdomains included), <code>=</code>, a value; <code>*</code> matches anything. Remembered while the visitor browses the site. Decided in the browser: safe with page caches.',
+        ],
+        'sources_hide' => [
+            'label' => 'Hide for traffic sources',
+            'type' => 'textarea',
+            'attrs' => ['rows' => 2, 'placeholder' => 'utm_medium=cpc'],
+            'description' => 'Optional. Wins over "Show for traffic sources".',
+        ],
         'audience' => [
             'label' => 'Visitors',
             'type' => 'select',
@@ -304,9 +324,20 @@ return [
             'text' => 'Report open, close and convert to the site\'s analytics',
             'description' => 'Sends events to the tool the site already loads (Google Tag Manager / gtag, Matomo, Plausible, Umami). Nothing is loaded or sent elsewhere. With YOOtheme\'s consent banner, only after the visitor accepts statistics.',
         ],
+        'ab_test' => [
+            'label' => 'A/B test',
+            'attrs' => ['placeholder' => 'newsletter-offer'],
+            'description' => 'Optional. Popups with the same test name are variations: each visitor gets one of them and keeps it. Their analytics events carry the test name; compare the variations by their popup key. Links to <code>#key</code> always open the named popup.',
+        ],
+        'ab_weight' => [
+            'label' => 'Share',
+            'type' => 'number',
+            'description' => 'Weight of this variation against the others of the test, 1–100. Equal weights split visitors evenly.',
+            'enable' => "ab_test",
+        ],
         'popup_key' => [
             'label' => 'Popup key',
-            'description' => 'Optional. Names the popup for links (<code>#key</code>) and for its frequency counters. Change it to show the popup again to visitors who already saw it.',
+            'description' => 'Optional. Names the popup for links and for its frequency counters. Any link to <code>#key</code> opens the popup: a button, an image or a menu item; <code>/page#key</code> opens it on that page. Change it to show the popup again to visitors who already saw it.',
         ],
         'status' => '${builder.status}',
         'id' => '${builder.id}',
@@ -337,15 +368,16 @@ return [
                         'days',
                         'priority',
                         'skip_if_shown',
+                        'mobile_safe',
                     ],
                 ],
                 [
                     'title' => 'Rules',
-                    'fields' => ['show_on', 'hide_on', ...($isJoomla ? ['menu_show', 'menu_hide'] : []), 'types_show', 'types_hide', 'terms_show', 'terms_hide', 'languages', 'audience', 'roles', 'device_desktop', 'device_tablet', 'device_mobile', 'countries_show', 'countries_hide', 'start', 'end'],
+                    'fields' => ['show_on', 'hide_on', ...($isJoomla ? ['menu_show', 'menu_hide'] : []), 'types_show', 'types_hide', 'terms_show', 'terms_hide', 'languages', 'sources_show', 'sources_hide', 'audience', 'roles', 'device_desktop', 'device_tablet', 'device_mobile', 'countries_show', 'countries_hide', 'start', 'end'],
                 ],
                 [
                     'title' => 'Advanced',
-                    'fields' => ['popup_key', 'analytics', 'status', 'id', 'class'],
+                    'fields' => ['popup_key', 'analytics', 'ab_test', 'ab_weight', 'status', 'id', 'class'],
                 ],
             ],
         ],

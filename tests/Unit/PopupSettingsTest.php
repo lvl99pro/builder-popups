@@ -74,7 +74,7 @@ it('slugs a custom popup key', function () {
 it('exposes only behaviour in the browser config', function () {
     $config = PopupSettings::fromProps(['title' => 'Secret title', 'content' => 'x'])->toConfig();
 
-    expect(array_keys($config))->toBe(['key', 'layout', 'modal', 'trigger', 'delay', 'scroll', 'selector', 'idle', 'event', 'frequency', 'days', 'backdropClose', 'devices', 'start', 'end', 'analytics', 'countries', 'priority', 'skipIfShown'])
+    expect(array_keys($config))->toBe(['key', 'layout', 'modal', 'trigger', 'delay', 'scroll', 'selector', 'idle', 'event', 'frequency', 'days', 'backdropClose', 'devices', 'start', 'end', 'analytics', 'countries', 'priority', 'skipIfShown', 'mobileSafe', 'test', 'weight', 'sources'])
         ->and(json_encode($config))->not->toContain('Secret title');
 });
 
@@ -239,4 +239,39 @@ it('keeps existing popup keys when content rules change, and drops junk', functi
     expect($s->key)->toBe(PopupSettings::fromProps(['title' => 'A'])->key)
         ->and($s->typesShow)->toBe(['post'])
         ->and($s->languages)->toBe(['pt_br']);
+});
+
+it('passes the 0.3 settings to the browser without changing the key', function () {
+    $base = PopupSettings::fromProps(['title' => 'A']);
+    $s = PopupSettings::fromProps([
+        'title' => 'A',
+        'mobile_safe' => true,
+        'ab_test' => ' Newsletter Offer! ',
+        'ab_weight' => '300',
+        'sources_show' => "UTM_Source = Newsletter\nreferrer=google.com, utm_campaign=bf-*\nnope=x\nutm_medium=\nutm_source=newsletter",
+        'sources_hide' => 'gclid=*',
+    ]);
+    $config = $s->toConfig();
+
+    expect($s->key)->toBe($base->key)
+        ->and($config['mobileSafe'])->toBeTrue()
+        ->and($config['test'])->toBe('newsletter-offer')
+        ->and($config['weight'])->toBe(PopupSettings::MAX_WEIGHT)
+        ->and($config['sources'])->toBe([
+            'show' => [['utm_source', 'newsletter'], ['referrer', 'google.com'], ['utm_campaign', 'bf-*']],
+            'hide' => [['gclid', '*']],
+        ]);
+});
+
+it('defaults the 0.3 settings to off, and keeps Google-safe mode for modal layouts only', function () {
+    $config = PopupSettings::fromProps([])->toConfig();
+
+    expect($config['mobileSafe'])->toBeFalse()
+        ->and($config['test'])->toBe('')
+        ->and($config['weight'])->toBe(1)
+        ->and($config['sources'])->toBe(['show' => [], 'hide' => []])
+        ->and(PopupSettings::fromProps(['ab_weight' => '0'])->toConfig()['weight'])->toBe(1)
+        ->and(PopupSettings::fromProps(['ab_weight' => ''])->toConfig()['weight'])->toBe(1)
+        ->and(PopupSettings::fromProps(['mobile_safe' => true, 'layout' => 'fullscreen'])->toConfig()['mobileSafe'])->toBeTrue()
+        ->and(PopupSettings::fromProps(['mobile_safe' => true, 'layout' => 'bar-bottom'])->toConfig()['mobileSafe'])->toBeFalse();
 });

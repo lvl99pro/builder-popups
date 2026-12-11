@@ -63,6 +63,10 @@ if (!$isCustomizer) {
 $meta = '<div class="uk-flex uk-flex-between uk-flex-middle uk-margin-small-bottom">'
     . '<div class="uk-text-meta">' . $escape(I18n::t('Popup: %label%', ['%label%' => $settings->label])) . '</div>'
     . sprintf('<button type="button" class="uk-button uk-button-default uk-button-small" data-popups-open="%s">%s</button>', $escape($key), $escape(I18n::t('Preview')))
+    . '</div>'
+    // The real key (the preview uses its own): paste it in any link field to open the popup.
+    . '<div class="uk-text-meta uk-margin-small-bottom">' . $escape(I18n::t('Link to open it:')) . ' '
+    . sprintf('<code class="popups-preview__link" style="user-select: all; text-transform: none; letter-spacing: normal">#%s</code>', $escape($settings->key))
     . '</div>';
 
 if (!empty($props['popups_nested'])) {

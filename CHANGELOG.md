@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Links to popups:** any link to `#key` opens the popup: a Button, Image or Panel link, a menu
+  item (handled before the `uk-scroll` YOOtheme adds to menu links, so the page does not
+  jump), or the full URL of the same page. `page#key` opens the popup when that page loads (from a
+  newsletter, for example). The customizer card shows each popup's link to copy.
+- **Google-safe on phones** (modal and fullscreen layouts): an automatic opening on a phone shows
+  as a non-modal bar at the bottom instead of covering the page; a popup opened by a click or a
+  link keeps its layout.
+- **A/B tests:** popups with the same test name (Advanced tab) are variations. Each visitor gets
+  one, by weight, and keeps it; analytics events carry the test name (`popup_test`).
+- **Traffic source rules** (Rules tab): show or hide for campaign parameters (`utm_*`, `gclid`,
+  `fbclid`, `msclkid`, `ttclid`, `ref`) or the referring site, with `*` wildcards. Decided in the
+  browser and remembered for the visit, so they work behind a page cache.
+
+None of the new settings changes a popup's key: existing frequency caps are kept.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

@@ -274,6 +274,89 @@ async (page) => {
     check('menu: the same popups on a page outside that menu item → the opposite', JSON.stringify(await templates()) === JSON.stringify(['popups-menu-hidden']), (await templates()).join(','));
   }
 
+  // --- 0.3: links to #key, Google-safe mode, A/B tests, traffic source ---------------------------
+  await fresh('links');
+  await page.waitForTimeout(300);
+  await page.getByText('Open via button').click();
+  check('links: a YOOtheme Button element linking to #key opens the popup', await waitOpen('Linked popup', 2000));
+  await page.keyboard.press('Escape');
+  await page.locator('a.el-link[href="#popups-link-a"]').first().click();
+  check('links: an Image element link opens it', await waitOpen('Linked popup', 2000));
+  await page.keyboard.press('Escape');
+  const panelLink = page.locator('a[href="#popups-link-a"]', { hasText: 'Open via panel' }).first();
+  check('links: the Panel link carries uk-scroll (as YOOtheme renders it)', await panelLink.evaluate((a) => a.hasAttribute('uk-scroll')));
+  await panelLink.click();
+  check('links: a Panel element link (whole card) opens it', await waitOpen('Linked popup', 2000));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.keyboard.press('Escape');
+  await page.locator('.scroll-link').scrollIntoViewIfNeeded();
+  const scrolledTo = await page.evaluate(() => window.scrollY);
+  await page.click('.scroll-link');
+  check('links: a uk-scroll link (YOOtheme menu style) opens it', await waitOpen('Linked popup', 2000));
+  check('links: … without UIkit scrolling the page to the top', scrolledTo > 0 && Math.abs((await page.evaluate(() => window.scrollY)) - scrolledTo) < 5, `${scrolledTo} → ${await page.evaluate(() => window.scrollY)}`);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { document.querySelector('.self-link').href = `${location.origin}${location.pathname}${location.search}#popups-link-a`; });
+  await page.click('.self-link');
+  check('links: the full URL of this page with #key opens it', await waitOpen('Linked popup', 2000));
+  check('links: … and the URL keeps no hash', !page.url().includes('#'), page.url());
+  await page.keyboard.press('Escape');
+  await page.click('.plain-anchor');
+  await page.waitForTimeout(300);
+  check('links: other #anchors are left alone', (await openDialogs()).length === 0 && page.url().endsWith('#popups-e2e-nothing'), page.url());
+  await page.goto(url('none'));
+  await page.goto(`${url('links')}#popups-link-a`);
+  check('links: page#key opens the popup on arrival', await waitOpen('Linked popup', 3000));
+
+  await fresh('safe');
+  check('safe: desktop keeps the modal', await waitOpen('Safe offer', 2000) && await page.evaluate(() => document.querySelector('dialog[open]').matches(':modal')));
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.reload();
+  check('safe: opens on a phone', await waitOpen('Safe offer', 2000));
+  await page.waitForTimeout(400); // opening animation
+  const safeBox = await page.evaluate(() => {
+    const d = document.querySelector('dialog[open]');
+    const r = d.getBoundingClientRect();
+    return { modal: d.matches(':modal'), safe: d.classList.contains('popups-dialog--safe'), bottom: Math.round(innerHeight - r.bottom), share: r.height / innerHeight };
+  });
+  check('safe: … as a non-modal bar at the bottom, at most 35% of the screen', !safeBox.modal && safeBox.safe && safeBox.bottom === 0 && safeBox.share <= 0.36, JSON.stringify(safeBox));
+  await page.click('dialog[open] [data-popups-close]');
+  await page.click('.data-open');
+  check('safe: opened by the visitor it stays a modal', await waitOpen('Safe offer', 2000)
+    && await page.evaluate(() => document.querySelector('dialog[open]').matches(':modal') && !document.querySelector('dialog[open]').classList.contains('popups-dialog--safe')));
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  const variant = async (r) => {
+    await page.goto(url('ab'));
+    await page.evaluate((v) => { localStorage.clear(); sessionStorage.clear(); if (v != null) localStorage.setItem('popups:ab:e2e-ab', String(v)); }, r);
+    await page.reload();
+    await page.waitForTimeout(1200);
+    return openDialogs();
+  };
+  const firstPick = await variant(null);
+  check('ab: exactly one variation opens', firstPick.length === 1, firstPick.join(','));
+  await page.reload();
+  await page.waitForTimeout(1200);
+  check('ab: the visitor keeps the same variation', JSON.stringify(await openDialogs()) === JSON.stringify(firstPick), (await openDialogs()).join(','));
+  check('ab: the open event carries the test name', await page.evaluate(() => (window.dataLayer || []).some((e) => e?.event === 'popups_open' && e.popup_test === 'e2e-ab')));
+  check('ab: weight 3:1, number 0.7 → variation A', JSON.stringify(await variant(0.7)) === JSON.stringify(['Variant A']));
+  check('ab: number 0.8 → variation B', JSON.stringify(await variant(0.8)) === JSON.stringify(['Variant B']));
+
+  const sourceAt = async (query, referer) => {
+    await page.goto(url('source') + query, referer ? { referer } : {});
+    await page.waitForTimeout(1200);
+    return (await openDialogs()).sort();
+  };
+  await page.goto(url('source'));
+  await page.evaluate(() => sessionStorage.clear());
+  check('source: direct visit → only the not-for-ads popup', JSON.stringify(await sourceAt('')) === JSON.stringify(['Not for ads']), (await openDialogs()).join(','));
+  const sep = url('source').includes('?') ? '&' : '?';
+  check('source: utm_source matching the rule → both', JSON.stringify(await sourceAt(`${sep}utm_source=E2E-News-Dec`)) === JSON.stringify(['Newsletter readers', 'Not for ads']), (await openDialogs()).join(','));
+  check('source: remembered on the next page of the session', JSON.stringify(await sourceAt('')) === JSON.stringify(['Newsletter readers', 'Not for ads']), (await openDialogs()).join(','));
+  check('source: a new campaign (cpc) replaces it and the hide rule wins', JSON.stringify(await sourceAt(`${sep}utm_source=google&utm_medium=cpc`)) === JSON.stringify([]), (await openDialogs()).join(','));
+  check('source: referrer rule matches a subdomain', JSON.stringify(await sourceAt('', 'https://news.example.org/issue-1')) === JSON.stringify(['Newsletter readers', 'Not for ads']), (await openDialogs()).join(','));
+
   // --- consent banner: an automatic modal waits for the visitor's choice -----------------------
   // Fake banner with the same contract as YOOtheme's consent.js (consent.element +
   // "yootheme:consent.change"). Last scenario: the init script stays for the rest of the session.

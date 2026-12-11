@@ -13,6 +13,9 @@ namespace Popups;
 final class PopupSettings
 {
     public const MAX_PRIORITY = 100;
+    public const MAX_WEIGHT = 100;
+    /** Traffic-source rule names: campaign parameters and the referrer host. */
+    public const SOURCE_NAME = '/^(utm_[a-z]+|gclid|fbclid|msclkid|ttclid|ref|referrer)$/';
     public const LAYOUTS = ['modal', 'fullscreen', 'bar-bottom', 'bar-top', 'slide-in-right', 'slide-in-left'];
     public const TRIGGERS = ['load', 'delay', 'scroll', 'click', 'exit', 'visible', 'idle', 'event'];
     public const FREQUENCIES = ['always', 'session', 'days'];
@@ -77,6 +80,16 @@ final class PopupSettings
         public readonly array $termsHide = [],
         /** @var list<string> normalised language codes (`pt`, `pt_br`) */
         public readonly array $languages = [],
+        /** Modal popups only: on phones, automatic openings become a non-blocking bottom bar. */
+        public readonly bool $mobileSafe = false,
+        /** A/B test name (slug); popups with the same name are variations of one test. '' = none. */
+        public readonly string $abTest = '',
+        /** Share of visitors relative to the other variations (1–100). */
+        public readonly int $abWeight = 1,
+        /** @var list<array{0: string, 1: string}> [name, pattern] traffic-source rules; evaluated in the browser */
+        public readonly array $sourcesShow = [],
+        /** @var list<array{0: string, 1: string}> */
+        public readonly array $sourcesHide = [],
     ) {}
 
     /**
@@ -144,6 +157,11 @@ final class PopupSettings
             termsShow: self::slugs($props['terms_show'] ?? ''),
             termsHide: self::slugs($props['terms_hide'] ?? ''),
             languages: self::languages($props['languages'] ?? ''),
+            mobileSafe: self::bool($props['mobile_safe'] ?? false),
+            abTest: self::abTest($props['ab_test'] ?? ''),
+            abWeight: is_numeric($props['ab_weight'] ?? null) ? self::clamp($props['ab_weight'], 1, self::MAX_WEIGHT) : 1,
+            sourcesShow: self::sources($props['sources_show'] ?? ''),
+            sourcesHide: self::sources($props['sources_hide'] ?? ''),
         );
     }
 
@@ -235,7 +253,7 @@ final class PopupSettings
     /**
      * Data for the browser runtime. Only behaviour: no content, no secrets.
      *
-     * @return array{key: string, layout: string, modal: bool, trigger: string, delay: int, scroll: int, selector: string, idle: int, event: string, frequency: string, days: int, backdropClose: bool, devices: list<string>, start: int|null, end: int|null, analytics: bool, countries: array{show: list<string>, hide: list<string>}, priority: int, skipIfShown: bool}
+     * @return array{key: string, layout: string, modal: bool, trigger: string, delay: int, scroll: int, selector: string, idle: int, event: string, frequency: string, days: int, backdropClose: bool, devices: list<string>, start: int|null, end: int|null, analytics: bool, countries: array{show: list<string>, hide: list<string>}, priority: int, skipIfShown: bool, mobileSafe: bool, test: string, weight: int, sources: array{show: list<array{0: string, 1: string}>, hide: list<array{0: string, 1: string}>}}
      */
     public function toConfig(): array
     {
@@ -260,6 +278,10 @@ final class PopupSettings
             'countries' => ['show' => $this->countriesShow, 'hide' => $this->countriesHide],
             'priority' => $this->priority,
             'skipIfShown' => $this->skipIfShown,
+            'mobileSafe' => $this->mobileSafe && $this->isModal(),
+            'test' => $this->abTest,
+            'weight' => $this->abWeight,
+            'sources' => ['show' => $this->sourcesShow, 'hide' => $this->sourcesHide],
         ];
     }
 
@@ -322,6 +344,36 @@ final class PopupSettings
         $parts = preg_split('/[\s,;]+/', strtolower(self::text($value)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         return array_values(array_unique(array_filter($parts, static fn(string $s): bool => preg_match('/^[a-z0-9%_.-]+$/', $s) === 1)));
+    }
+
+    /** "Newsletter Test" → 'newsletter-test'; '' when nothing is left. */
+    private static function abTest(mixed $value): string
+    {
+        $slug = trim((string) preg_replace('/[^a-z0-9_-]+/', '-', strtolower(self::text($value))), '-');
+
+        return substr($slug, 0, 40);
+    }
+
+    /**
+     * One rule per line, "name=pattern": `utm_source=newsletter`, `utm_campaign=bf-*`,
+     * `referrer=google.com`, `gclid=*`. Names: utm_*, gclid, fbclid, msclkid, ttclid, ref, referrer.
+     * Lower-cased; unknown names and empty patterns are dropped.
+     *
+     * @return list<array{0: string, 1: string}>
+     */
+    private static function sources(mixed $value): array
+    {
+        $rules = [];
+
+        foreach (preg_split('/[\r\n,]+/', strtolower(self::text($value)), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $line) {
+            [$name, $pattern] = array_map('trim', explode('=', $line, 2)) + [1 => ''];
+
+            if (preg_match(self::SOURCE_NAME, $name) === 1 && $pattern !== '' && strlen($pattern) <= 100) {
+                $rules[$name . '=' . $pattern] = [$name, $pattern];
+            }
+        }
+
+        return array_values($rules);
     }
 
     /** @return list<string> */
