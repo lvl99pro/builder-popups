@@ -31,6 +31,14 @@ that the popup listening for `bfforms:sent` opens. Needs the Forms plugin active
 when absent) and the Forms e2e mail sink, so no mail leaves the sandbox. One send per run: the
 Forms rate limit applies. Result 2026-12-11: 7/7, the mail reached the sink.
 
+## Country rule on real Cloudflare (manual, 2026-12-11)
+
+The e2e mocks `/cdn-cgi/trace`. Once, live: a Cloudflare quick tunnel (`cloudflared tunnel --url`,
+isolated `HOME`, no DNS or account objects) in front of a local allow-list proxy that exposed only
+`/popups-e2e-geo/`, `/wp-content/` and `/wp-includes/` (everything else 404, absolute sandbox
+URLs rewritten). Result: one real trace request, `loc=BR` (colo GRU), "Geo BR" and "Geo not US"
+opened, "Geo PT" stayed closed, country kept in sessionStorage. Tunnel and proxy stopped after.
+
 ## Against Joomla (http://localhost:8090)
 
 The same checks run on Joomla with a URL map: `joomla-fixtures.php` creates one article per
