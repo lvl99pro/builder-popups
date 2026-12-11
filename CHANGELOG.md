@@ -21,6 +21,13 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 None of the new settings changes a popup's key: existing frequency caps are kept.
 
+### Fixed
+
+- Joomla 6.2: a visitor who is not logged in and opens the Site-wide popups admin page now gets
+  Joomla's "not authorised" message instead of the PHP error "Cannot use object of type Closure as
+  array". The page is now an event of the plugin class, which Joomla 6.2's new check for guest
+  requests can read.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

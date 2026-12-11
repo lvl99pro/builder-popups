@@ -17,8 +17,9 @@ return [
         // Before the head is compiled, so the popup assets still reach it.
         'onBeforeRender' => [RenderSitePopups::class => '@render'],
         'onAfterRender' => [RenderSitePopups::class => '@inject'],
-        // com_ajax: administrator/index.php?option=com_ajax&group=system&plugin=popups&format=html
-        'onAjaxPopups' => [AdminPage::class => '@handle'],
+        // onAjaxPopups (the admin page, served by com_ajax) is subscribed by the plugin class
+        // itself (build/joomla/popups.php): Joomla 6.2's com_ajax checks guest requests against
+        // [object, method] listeners and fails on the closures this map would register.
     ],
 
     'services' => [

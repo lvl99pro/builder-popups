@@ -274,6 +274,13 @@ async (page) => {
     check('menu: the same popups on a page outside that menu item → the opposite', JSON.stringify(await templates()) === JSON.stringify(['popups-menu-hidden']), (await templates()).join(','));
   }
 
+  // Joomla only: a guest on the admin page gets Joomla's "not authorised", not a PHP error.
+  if (urls) {
+    const res = await page.goto(`${base}/administrator/index.php?option=com_ajax&group=system&plugin=popups&format=html`);
+    const text = await page.evaluate(() => document.body.innerText);
+    check('admin page: a guest is refused with Joomla\'s "not authorised"', res.status() >= 400 && text.includes("You don't have permission") && !text.includes('Closure'), `${res.status()} ${text.slice(0, 120)}`);
+  }
+
   // --- 0.3: links to #key, Google-safe mode, A/B tests, traffic source ---------------------------
   await fresh('links');
   await page.waitForTimeout(300);

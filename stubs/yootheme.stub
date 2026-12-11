@@ -3,6 +3,13 @@
 
 namespace YOOtheme;
 
+class Application
+{
+    public static function getInstance(): static {}
+
+    public function load(string $pattern): static {}
+}
+
 class Builder
 {
     public function addTypePath(string $path): static {}
