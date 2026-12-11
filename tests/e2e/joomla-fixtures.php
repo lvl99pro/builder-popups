@@ -57,6 +57,11 @@ $scenarios = [
         $headline('E2E-CONVERT-CONTENT'),
         $html('<button type="button" data-popups-convert data-popups-close class="convert">Yes please</button>'),
     ])],
+    'priority' => [$host,
+        $popup(['title' => 'Low', 'trigger' => 'load', 'popup_key' => 'prio-low'] + $always, [$headline('E2E-LOW')]),
+        $popup(['title' => 'High', 'trigger' => 'load', 'popup_key' => 'prio-high', 'priority' => 10] + $always, [$headline('E2E-HIGH')]),
+        $popup(['title' => 'Skipped', 'trigger' => 'load', 'popup_key' => 'prio-skip', 'priority' => 5, 'skip_if_shown' => true] + $always, [$headline('E2E-SKIPPED')]),
+    ],
     'queue' => [$host,
         $popup(['title' => 'First', 'trigger' => 'load', 'popup_key' => 'first'] + $always, [
             $headline('E2E-FIRST'),

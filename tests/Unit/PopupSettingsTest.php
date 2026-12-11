@@ -74,7 +74,7 @@ it('slugs a custom popup key', function () {
 it('exposes only behaviour in the browser config', function () {
     $config = PopupSettings::fromProps(['title' => 'Secret title', 'content' => 'x'])->toConfig();
 
-    expect(array_keys($config))->toBe(['key', 'layout', 'modal', 'trigger', 'delay', 'scroll', 'selector', 'idle', 'event', 'frequency', 'days', 'backdropClose', 'devices', 'start', 'end', 'analytics', 'countries'])
+    expect(array_keys($config))->toBe(['key', 'layout', 'modal', 'trigger', 'delay', 'scroll', 'selector', 'idle', 'event', 'frequency', 'days', 'backdropClose', 'devices', 'start', 'end', 'analytics', 'countries', 'priority', 'skipIfShown'])
         ->and(json_encode($config))->not->toContain('Secret title');
 });
 
@@ -197,4 +197,17 @@ it('applies Joomla menu item rules, and ignores them without menu items', functi
         ->and($s->renderableAt('/', 0, false, [], null))->toBeTrue()
         ->and(PopupSettings::fromProps(['menu_hide' => '7'])->renderableAt('/', 0, false, [], 0))->toBeTrue()
         ->and(PopupSettings::fromProps(['menu_show' => ['101', 205, '', 'x', ['nested']]])->menuShow)->toBe([101, 205]);
+});
+
+it('passes priority and skip-if-shown to the browser, clamped and without changing the key', function () {
+    $config = PopupSettings::fromProps(['title' => 'A', 'priority' => '7', 'skip_if_shown' => true])->toConfig();
+
+    expect($config['priority'])->toBe(7)
+        ->and($config['skipIfShown'])->toBeTrue()
+        ->and(PopupSettings::fromProps(['priority' => 9999])->priority)->toBe(100)
+        ->and(PopupSettings::fromProps(['priority' => -9999])->priority)->toBe(-100)
+        ->and(PopupSettings::fromProps(['priority' => ''])->priority)->toBe(0)
+        ->and(PopupSettings::fromProps([])->toConfig()['skipIfShown'])->toBeFalse()
+        ->and(PopupSettings::fromProps(['title' => 'A', 'priority' => 5, 'skip_if_shown' => true])->key)
+        ->toBe(PopupSettings::fromProps(['title' => 'A'])->key);
 });

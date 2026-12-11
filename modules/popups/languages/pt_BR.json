@@ -69,12 +69,10 @@
     "Popup key": "Chave do pop-up",
     "Optional. Names the popup for links (<code>#key</code>) and for its frequency counters. Change it to show the popup again to visitors who already saw it.": "Opcional. Dá nome ao pop-up para links (<code>#key</code>) e para os contadores de frequência. Mude a chave para mostrar o pop-up de novo a quem já viu.",
     "Rules": "Regras",
-
     "Close": "Fechar",
     "Preview": "Pré-visualizar",
     "Popup: %label%": "Pop-up: %label%",
     "A popup inside another popup is not shown on the site. Move it out of this popup.": "Um pop-up dentro de outro pop-up não aparece no site. Mova-o para fora deste pop-up.",
-
     "Site-wide popups": "Pop-ups do site inteiro",
     "Sorry, you are not allowed to edit site-wide popups.": "Você não tem permissão para editar os pop-ups do site inteiro.",
     "Invalid form token, reload the page and try again.": "Token do formulário inválido; recarregue a página e tente de novo.",
@@ -85,5 +83,9 @@
     "published": "publicado",
     "unpublished": "não publicado",
     "Create and open in the builder": "Criar e abrir no builder",
-    "Open in the builder": "Abrir no builder"
+    "Open in the builder": "Abrir no builder",
+    "Priority": "Prioridade",
+    "When several modal popups want to open on the same page, the highest priority opens first; the others wait their turn. Equal priorities keep their order.": "Quando vários pop-ups modais querem abrir na mesma página, o de maior prioridade abre primeiro; os outros esperam a vez. Prioridades iguais mantêm a ordem.",
+    "Skip if another modal popup already opened on this page": "Pular se outro pop-up modal já abriu nesta página",
+    "Tick it on every popup to show at most one modal popup per page view. Popups opened by a click always open.": "Marque em todos os pop-ups para mostrar no máximo um pop-up modal por visualização de página. Pop-ups abertos por clique sempre abrem."
 }

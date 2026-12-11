@@ -52,6 +52,8 @@ return [
         'device_mobile' => true,
         'audience' => 'everyone',
         'analytics' => false,
+        'priority' => 0,
+        'skip_if_shown' => false,
     ],
     'placeholder' => [],
     'templates' => [
@@ -183,6 +185,18 @@ return [
             'type' => 'number',
             'enable' => "trigger != 'click' && frequency == 'days'",
         ],
+        'priority' => [
+            'label' => 'Priority',
+            'type' => 'number',
+            'description' => 'When several modal popups want to open on the same page, the highest priority opens first; the others wait their turn. Equal priorities keep their order.',
+            'enable' => "layout == 'modal' || layout == 'fullscreen'",
+        ],
+        'skip_if_shown' => [
+            'type' => 'checkbox',
+            'text' => 'Skip if another modal popup already opened on this page',
+            'description' => 'Tick it on every popup to show at most one modal popup per page view. Popups opened by a click always open.',
+            'enable' => "layout == 'modal' || layout == 'fullscreen'",
+        ],
         'show_on' => [
             'label' => 'Show on URLs',
             'type' => 'textarea',
@@ -291,6 +305,8 @@ return [
                         'event',
                         'frequency',
                         'days',
+                        'priority',
+                        'skip_if_shown',
                     ],
                 ],
                 [

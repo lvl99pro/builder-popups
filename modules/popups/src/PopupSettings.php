@@ -12,6 +12,7 @@ namespace Popups;
  */
 final class PopupSettings
 {
+    public const MAX_PRIORITY = 100;
     public const LAYOUTS = ['modal', 'fullscreen', 'bar-bottom', 'bar-top', 'slide-in-right', 'slide-in-left'];
     public const TRIGGERS = ['load', 'delay', 'scroll', 'click', 'exit', 'visible', 'idle', 'event'];
     public const FREQUENCIES = ['always', 'session', 'days'];
@@ -62,6 +63,10 @@ final class PopupSettings
         public readonly array $menuShow = [],
         /** @var list<int> */
         public readonly array $menuHide = [],
+        /** Modal popups only: higher opens first when several want to open (browser queue). */
+        public readonly int $priority = 0,
+        /** Modal popups only: do not open when another modal popup already opened on this page view. */
+        public readonly bool $skipIfShown = false,
     ) {}
 
     /**
@@ -121,6 +126,9 @@ final class PopupSettings
             roles: self::roles($props['roles'] ?? ''),
             menuShow: self::ids($props['menu_show'] ?? ''),
             menuHide: self::ids($props['menu_hide'] ?? ''),
+            // Not part of the key: changing them must not reset the frequency caps.
+            priority: is_numeric($props['priority'] ?? null) ? self::clamp($props['priority'], -self::MAX_PRIORITY, self::MAX_PRIORITY) : 0,
+            skipIfShown: self::bool($props['skip_if_shown'] ?? false),
         );
     }
 
@@ -174,7 +182,7 @@ final class PopupSettings
     /**
      * Data for the browser runtime. Only behaviour: no content, no secrets.
      *
-     * @return array{key: string, layout: string, modal: bool, trigger: string, delay: int, scroll: int, selector: string, idle: int, event: string, frequency: string, days: int, backdropClose: bool, devices: list<string>, start: int|null, end: int|null, analytics: bool, countries: array{show: list<string>, hide: list<string>}}
+     * @return array{key: string, layout: string, modal: bool, trigger: string, delay: int, scroll: int, selector: string, idle: int, event: string, frequency: string, days: int, backdropClose: bool, devices: list<string>, start: int|null, end: int|null, analytics: bool, countries: array{show: list<string>, hide: list<string>}, priority: int, skipIfShown: bool}
      */
     public function toConfig(): array
     {
@@ -197,6 +205,8 @@ final class PopupSettings
             'end' => $this->end !== null ? $this->end * 1000 : null,
             'analytics' => $this->analytics,
             'countries' => ['show' => $this->countriesShow, 'hide' => $this->countriesHide],
+            'priority' => $this->priority,
+            'skipIfShown' => $this->skipIfShown,
         ];
     }
 

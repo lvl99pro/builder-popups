@@ -23,7 +23,7 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 | M5 fields checked in the real builder UI (Rules: Visitors, Roles, countries; Advanced: Analytics), 2026-12-11 | |
 | **Analytics** (M5, opt-in per popup): open / close / convert forwarded to the site's own GTM / gtag, Matomo, Plausible or Umami; with YOOtheme's consent banner only after "statistics" is accepted | |
 | Content inert in `<template>`; assets only where a popup renders, versioned by content hash | |
-| One modal at a time (queue); popup-in-popup removed on the site, warned in the customizer | |
+| One modal at a time (queue); **priority** (0.2): the highest opens first, and "skip if another modal popup already opened" limits a page to one; popup-in-popup removed on the site, warned in the customizer | |
 | Customizer: inline card per popup + **Preview** button that opens the real dialog | |
 | Events `popups:open`, `popups:close`, `popups:convert` on `document` | |
 | **Static export (Bifrost)**: the full e2e suite passes on an exported copy (42/42, 2026-12-11) | |

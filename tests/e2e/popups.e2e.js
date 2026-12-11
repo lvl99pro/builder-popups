@@ -83,6 +83,16 @@ async (page) => {
   await page.keyboard.press('Escape');
   check('queue: second opens after first closes', await waitOpen('Second', 2000));
 
+  // --- priority + skip if another opened ---------------------------------------------------------
+  await fresh('priority');
+  check('priority: highest priority opens first', await waitOpen('High', 2000));
+  await page.keyboard.press('Escape');
+  check('priority: lower priority opens next', await waitOpen('Low', 2000));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  check('priority: "skip if another opened" never opens', (await openDialogs()).length === 0
+    && (await page.evaluate(() => ![...document.querySelectorAll('dialog')].some((d) => d.getAttribute('aria-label') === 'Skipped'))));
+
   // --- none: zero cost ---------------------------------------------------------------------------
   await page.goto(url('none'));
   const assets = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /\/popups\.(js|css)/.test(n)));

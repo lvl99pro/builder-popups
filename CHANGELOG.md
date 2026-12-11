@@ -10,6 +10,11 @@ All notable changes to this project are documented here. Versions follow [Semant
   and the admin pages follow the admin's or site's language. Brazilian Portuguese ships; another
   language is one JSON file in `modules/popups/languages/`, in the same format as YOOtheme's own.
   On Joomla the plugin name and options come from `language/*.ini` (en-GB, pt-BR).
+- **Priority** for modal popups: when several want to open on the same page, the highest
+  priority opens first and the rest wait their turn in priority order (equal priorities keep
+  their order). **Skip if another modal popup already opened on this page** limits a page view to
+  one modal popup when ticked on all of them. Neither setting changes a popup's key, so existing
+  frequency caps are kept.
 
 ### Changed
 

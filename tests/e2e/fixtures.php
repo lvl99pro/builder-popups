@@ -88,6 +88,15 @@ $pages['convert'] = $upsert('popups-e2e-convert', 'Popups e2e Convert', $page([
     ]),
 ]));
 
+// Priority: three load popups asking at once. "High" (10) opens first although it comes second
+// on the page, "Skipped" (5, skip if another opened) never opens, "Low" (0) opens after "High".
+$pages['priority'] = $upsert('popups-e2e-priority', 'Popups e2e Priority', $page([
+    $host,
+    $popup(['title' => 'Low', 'trigger' => 'load', 'frequency' => 'always', 'popup_key' => 'prio-low'], [$headline('E2E-LOW')]),
+    $popup(['title' => 'High', 'trigger' => 'load', 'frequency' => 'always', 'popup_key' => 'prio-high', 'priority' => 10], [$headline('E2E-HIGH')]),
+    $popup(['title' => 'Skipped', 'trigger' => 'load', 'frequency' => 'always', 'popup_key' => 'prio-skip', 'priority' => 5, 'skip_if_shown' => true], [$headline('E2E-SKIPPED')]),
+]));
+
 // Two load popups: the second waits until the first closes; the nested popup is never rendered.
 $pages['queue'] = $upsert('popups-e2e-queue', 'Popups e2e Queue', $page([
     $host,
