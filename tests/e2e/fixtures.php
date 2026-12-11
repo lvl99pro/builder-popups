@@ -171,4 +171,33 @@ wp_update_post([
     ])),
 ]);
 
+// Optional, Form Bridge end to end (tests/e2e/run.sh form-bridge): copies the real bridged form
+// from the Forms plugin's own test page (`bridge-test`, a CF7 binding signed by the Forms plugin)
+// next to a popup opened by its `bfforms:sent` event. Skipped when that page is not there.
+$bridge = get_page_by_path('bridge-test', OBJECT, 'page');
+$findForm = static function (mixed $node) use (&$findForm): ?array {
+    if (!is_array($node)) {
+        return null;
+    }
+    if (($node['type'] ?? null) === 'bfforms_form') {
+        return $node;
+    }
+    foreach ($node['children'] ?? [] as $child) {
+        if ($found = $findForm($child)) {
+            return $found;
+        }
+    }
+
+    return null;
+};
+$bridgeForm = $bridge && preg_match('/<!--\s*(\{.*\})\s*-->/s', $bridge->post_content, $m) ? $findForm(json_decode($m[1], true)) : null;
+
+if ($bridgeForm !== null) {
+    $pages['formBridge'] = $upsert('popups-e2e-form-bridge', 'Popups e2e Form Bridge (real)', $page([
+        $host,
+        $bridgeForm,
+        $popup(['title' => 'Form sent', 'trigger' => 'event', 'event' => 'bfforms:sent', 'selector' => '[data-bfforms-key]'] + $always, [$headline('E2E-FORM-SENT')]),
+    ]));
+}
+
 echo wp_json_encode(array_map(static fn(int $id): string => (string) get_permalink($id), $pages)) . "\n";

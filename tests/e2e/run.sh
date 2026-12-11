@@ -3,7 +3,8 @@
 # Prerequisites: plugin built and active, fixtures loaded (see tests/e2e/README.md).
 # Uses its own headless playwright-cli session and closes only that session.
 #
-# Usage: tests/e2e/run.sh            (POPUPS_E2E_BASE overrides http://localhost:8080;
+# Usage: tests/e2e/run.sh [suite]    (suite: popups (default) | form-bridge;
+#                                     POPUPS_E2E_BASE overrides http://localhost:8080;
 #                                     POPUPS_E2E_STATIC=1 when the base is a static export;
 #                                     POPUPS_E2E_URLS=<file> with the {scenario: path} JSON printed
 #                                     by joomla-fixtures.php, for Joomla)
@@ -15,6 +16,8 @@ session="popups-e2e"
 out="$(mktemp)"
 code="$(mktemp --suffix=.js)"
 base="${POPUPS_E2E_BASE:-http://localhost:8080}"
+suite="${1:-popups}"
+case "$suite" in popups | form-bridge) ;; *) echo "e2e: unknown suite '$suite' (popups|form-bridge)" >&2; exit 2 ;; esac
 trap 'rm -f "$out" "$code"; (cd "$root" && "$cli" -s="$session" close >/dev/null 2>&1 || true)' EXIT
 
 # The nearest .playwright/ scopes the session to this repository (never shared with other projects).
@@ -34,7 +37,7 @@ POPUPS_E2E_BASE="$base" node -e '
     .replace("const isStatic = false;", () => `const isStatic = ${env.POPUPS_E2E_STATIC === "1"};`)
     .replace("const urls = null;", () => `const urls = ${JSON.stringify(urls)};`);
   fs.writeFileSync(dst, out);
-' "$root/tests/e2e/popups.e2e.js" "$code"
+' "$root/tests/e2e/$suite.e2e.js" "$code"
 
 taskset -c 0-7 "$cli" -s="$session" open about:blank >/dev/null
 taskset -c 0-7 "$cli" -s="$session" --raw run-code --filename="$code" >"$out"

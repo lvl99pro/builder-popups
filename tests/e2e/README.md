@@ -23,6 +23,14 @@ docker exec "$cid" rm -f /var/www/html/popups-fixtures.php
 tests/e2e/run.sh
 ```
 
+## Form Bridge end to end (WordPress)
+
+`tests/e2e/run.sh form-bridge` sends a real bridged form (Contact Form 7 behind it) and checks
+that the popup listening for `bfforms:sent` opens. Needs the Forms plugin active, its test page
+`bridge-test` (fixtures.php copies that signed form node into `popups-e2e-form-bridge`; skipped
+when absent) and the Forms e2e mail sink, so no mail leaves the sandbox. One send per run: the
+Forms rate limit applies. Result 2026-12-11: 7/7, the mail reached the sink.
+
 ## Against Joomla (http://localhost:8090)
 
 The same checks run on Joomla with a URL map: `joomla-fixtures.php` creates one article per

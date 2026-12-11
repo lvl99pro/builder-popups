@@ -10,7 +10,7 @@ Spike: [`spike/README.md`](spike/README.md)
 
 | Works | Not yet |
 |---|---|
-| **Popup** element: nested builder layout; tabs Content / Settings / Rules / Advanced | Form Bridge end to end with a real bridged form (e2e checks its event contract only: `bfforms:sent` bubbling from `form[data-bfforms-key]`) |
+| **Popup** element: nested builder layout; tabs Content / Settings / Rules / Advanced | Form Bridge on Joomla (its Joomla side is untested in the Forms plugin itself) |
 | Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | Joomla static export: not tested |
 | Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`, Form Bridge `bfforms:sent`) | Page-cache plugins that rewrite HTML/JS (WP Rocket "delay JS", LiteSpeed, W3TC minify): not tested |
 | Frequency: every view, once per session, every N days, stop after `[data-popups-convert]` | Menu-item rules on Joomla (URL patterns cover them for now) |
@@ -23,6 +23,7 @@ Spike: [`spike/README.md`](spike/README.md)
 | Events `popups:open`, `popups:close`, `popups:convert` on `document` | |
 | **Static export (Bifrost)**: the full e2e suite passes on an exported copy (42/42, 2026-12-11) | |
 | **Page cache (WP Super Cache 3.1.5)**: 42/42 with the cache on; popups open on HTML verified as served from the cache | |
+| **Form Bridge** end to end (2026-12-11): a real bridged CF7 form sends, `bfforms:sent` opens the popup (`tests/e2e/run.sh form-bridge`, 7/7) | |
 | **Joomla 6.2** (M4): the same e2e checks pass (60/60, 2026-12-11), also with the core page cache (`plg_system_cache`) on; admin page → customizer opens the builder on the site-wide article | |
 
 ## Before pushing
