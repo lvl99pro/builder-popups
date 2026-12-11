@@ -30,7 +30,8 @@ namespace Joomla\Database {
         public function select(string|array $columns): static;
         public function update(string $table): static;
         public function set(string $condition): static;
-        public function from(string $table): static;
+        public function from(string $table, ?string $alias = null): static;
+        public function join(string $type, string $table, ?string $condition = null): static;
         public function where(string $condition): static;
         /** @param list<int> $values */
         public function whereIn(string $key, array $values): static;
@@ -43,7 +44,7 @@ namespace Joomla\Database {
         public function createQuery(): QueryInterface;
         public function setQuery(QueryInterface|string $query, int $offset = 0, int $limit = 0): static;
         public function loadObject(): ?\stdClass;
-        /** @return list<object{id: int|string, params: string}> */
+        /** @return list<\stdClass> */
         public function loadObjectList(): array;
         public function loadResult(): mixed;
         public function execute(): bool;
@@ -53,7 +54,7 @@ namespace Joomla\Database {
          * @param string|list<string> $name
          * @return ($name is string ? string : list<string>)
          */
-        public function quoteName(string|array $name): string|array;
+        public function quoteName(string|array $name, ?string $as = null): string|array;
     }
 }
 
@@ -102,8 +103,16 @@ namespace Joomla\CMS\Application {
 
     abstract class SiteApplication extends CMSApplication
     {
+        public function getLanguage(): \Joomla\CMS\Language\Language {}
         /** @param array<string, mixed> $options */
         public function getMenu(?string $name = null, array $options = []): \Joomla\CMS\Menu\AbstractMenu {}
+    }
+}
+
+namespace Joomla\CMS\Language {
+    class Language
+    {
+        public function getTag(): string {}
     }
 }
 

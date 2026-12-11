@@ -211,3 +211,32 @@ it('passes priority and skip-if-shown to the browser, clamped and without changi
         ->and(PopupSettings::fromProps(['title' => 'A', 'priority' => 5, 'skip_if_shown' => true])->key)
         ->toBe(PopupSettings::fromProps(['title' => 'A'])->key);
 });
+
+it('applies content type, category/tag and language rules on the server', function () {
+    $post = new Popups\Page('post', ['news', 'black-friday'], 'pt_br');
+    $at = static fn(array $props, ?Popups\Page $page): bool => PopupSettings::fromProps($props)->renderableAt('/x', 0, page: $page);
+
+    expect($at(['types_show' => 'Post, product'], $post))->toBeTrue()
+        ->and($at(['types_show' => 'page'], $post))->toBeFalse()
+        ->and($at(['types_hide' => 'post'], $post))->toBeFalse()
+        ->and($at(['terms_show' => 'sale black-friday'], $post))->toBeTrue()
+        ->and($at(['terms_show' => 'sale'], $post))->toBeFalse()
+        ->and($at(['terms_hide' => 'NEWS'], $post))->toBeFalse()
+        ->and($at(['languages' => 'pt'], $post))->toBeTrue()
+        ->and($at(['languages' => 'pt-BR'], $post))->toBeTrue()
+        ->and($at(['languages' => 'pt_PT, en'], $post))->toBeFalse()
+        // Unknown context: a "show" list fails, a "hide" list passes.
+        ->and($at(['types_show' => 'post'], new Popups\Page()))->toBeFalse()
+        ->and($at(['types_hide' => 'post', 'terms_hide' => 'news'], new Popups\Page()))->toBeTrue()
+        ->and($at(['languages' => 'en'], new Popups\Page()))->toBeFalse()
+        // No page passed: the content rules are ignored.
+        ->and($at(['types_show' => 'page'], null))->toBeTrue();
+});
+
+it('keeps existing popup keys when content rules change, and drops junk', function () {
+    $s = PopupSettings::fromProps(['title' => 'A', 'types_show' => 'post, <script>', 'languages' => 'pt-BR, ??']);
+
+    expect($s->key)->toBe(PopupSettings::fromProps(['title' => 'A'])->key)
+        ->and($s->typesShow)->toBe(['post'])
+        ->and($s->languages)->toBe(['pt_br']);
+});

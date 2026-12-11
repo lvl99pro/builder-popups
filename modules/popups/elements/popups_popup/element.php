@@ -6,6 +6,7 @@ namespace YOOtheme;
 
 use Popups\Assets;
 use Popups\Nesting;
+use Popups\Page;
 use Popups\PopupSettings;
 use Popups\SiteTimezone;
 use Popups\UrlRules;
@@ -79,7 +80,7 @@ return [
             if (!$isCustomizer) {
                 $path = UrlRules::pathFromRequestUri((string) ($_SERVER['REQUEST_URI'] ?? '/'));
 
-                if (!PopupSettings::fromProps($node->props, SiteTimezone::get())->renderableAt($path, time(), Visitor::isLoggedIn(), Visitor::roles(), Visitor::menuItem())) {
+                if (!PopupSettings::fromProps($node->props, SiteTimezone::get())->renderableAt($path, time(), Visitor::isLoggedIn(), Visitor::roles(), Visitor::menuItem(), Page::current())) {
                     return false;
                 }
             }
@@ -242,6 +243,35 @@ return [
                 'description' => 'Optional. Wins over "Show on menu items".',
             ] + $menuItems,
         ] : []),
+        'types_show' => [
+            'label' => 'Show on content types',
+            'attrs' => ['placeholder' => $isJoomla ? 'article, category' : 'post, product'],
+            'description' => $isJoomla
+                ? 'Optional. <code>article</code>, <code>category</code>, <code>featured</code> (Joomla content views) or another component without <code>com_</code>, e.g. <code>contact</code>. Comma-separated.'
+                : 'Optional. Post types, e.g. <code>post</code>, <code>page</code>, <code>product</code>, on their single pages. Comma-separated.',
+        ],
+        'types_hide' => [
+            'label' => 'Hide on content types',
+            'description' => 'Optional. Wins over "Show on content types".',
+        ],
+        'terms_show' => [
+            'label' => 'Show for categories and tags',
+            'attrs' => ['placeholder' => 'news, black-friday'],
+            'description' => $isJoomla
+                ? 'Optional. Category or tag aliases or ids of the article, or the category page itself. Comma-separated.'
+                : 'Optional. Category, tag or any taxonomy term slugs of the post, or the term archive itself. Comma-separated.',
+        ],
+        'terms_hide' => [
+            'label' => 'Hide for categories and tags',
+            'description' => 'Optional. Wins over "Show for categories and tags".',
+        ],
+        'languages' => [
+            'label' => 'Languages',
+            'attrs' => ['placeholder' => 'en, pt_BR'],
+            'description' => $isJoomla
+                ? 'Optional. Show only in these site languages: <code>pt</code> matches every Portuguese, <code>pt-BR</code> only Brazilian.'
+                : 'Optional. Show only in these languages (Polylang, WPML or the site language): <code>pt</code> matches every Portuguese, <code>pt_BR</code> only Brazilian.',
+        ],
         'audience' => [
             'label' => 'Visitors',
             'type' => 'select',
@@ -311,7 +341,7 @@ return [
                 ],
                 [
                     'title' => 'Rules',
-                    'fields' => ['show_on', 'hide_on', ...($isJoomla ? ['menu_show', 'menu_hide'] : []), 'audience', 'roles', 'device_desktop', 'device_tablet', 'device_mobile', 'countries_show', 'countries_hide', 'start', 'end'],
+                    'fields' => ['show_on', 'hide_on', ...($isJoomla ? ['menu_show', 'menu_hide'] : []), 'types_show', 'types_hide', 'terms_show', 'terms_hide', 'languages', 'audience', 'roles', 'device_desktop', 'device_tablet', 'device_mobile', 'countries_show', 'countries_hide', 'start', 'end'],
                 ],
                 [
                     'title' => 'Advanced',

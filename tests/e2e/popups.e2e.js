@@ -93,6 +93,18 @@ async (page) => {
   check('priority: "skip if another opened" never opens', (await openDialogs()).length === 0
     && (await page.evaluate(() => ![...document.querySelectorAll('dialog')].some((d) => d.getAttribute('aria-label') === 'Skipped'))));
 
+  // --- content rules (server): content type, categories/tags, language --------------------------
+  await page.goto(url('content'));
+  const rendered = await page.evaluate(() => [...document.querySelectorAll('template[data-popups]')].map((t) => t.dataset.popups));
+  const has = (key) => rendered.includes(`popups-${key}`);
+  check('content: own content type in the show list renders', has('ct-type-yes'), rendered.join(' '));
+  check('content: other content type only → not rendered', !has('ct-type-no'));
+  check('content: own content type hidden → not rendered', !has('ct-type-hide'));
+  check('content: own category in the show list renders', has('ct-term-yes'));
+  check('content: own category hidden → not rendered', !has('ct-term-hide'));
+  check('content: site language (en) renders', has('ct-lang-yes'));
+  check('content: other languages only → not rendered', !has('ct-lang-no'));
+
   // --- none: zero cost ---------------------------------------------------------------------------
   await page.goto(url('none'));
   const assets = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /\/popups\.(js|css)/.test(n)));
@@ -181,7 +193,8 @@ async (page) => {
   // --- site-wide popups (M2): URL rules on the server, device and schedule in the browser ---------
   const templates = () => page.evaluate(() => [...document.querySelectorAll('template[data-popups]')].map((t) => t.dataset.popups).sort());
   await fresh('site-a');
-  check('site: popups from the Site-wide page render on matching URLs', JSON.stringify(await templates()) === JSON.stringify(['popups-site-a', 'popups-site-hidden']), (await templates()).join(','));
+  check('site: popups from the Site-wide page render on matching URLs', JSON.stringify(await templates()) === JSON.stringify(['popups-site-a', 'popups-site-hidden', 'popups-site-type']), (await templates()).join(','));
+  check('site: content rules use the page being viewed (own type renders, other type does not)', (await templates()).includes('popups-site-type') && !(await templates()).includes('popups-site-type-no'));
   check('site: other elements of the Site-wide page are ignored', await page.evaluate(() => !document.body.textContent.includes('Ignored: not a popup')));
   check('site: popup opens on load', await waitOpen('Site promo', 3000));
   await fresh('site-b');

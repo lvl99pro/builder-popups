@@ -10,6 +10,12 @@ final class WP_Post
     public string $post_content;
 }
 
+final class WP_Term
+{
+    public int $term_id;
+    public string $slug;
+}
+
 class WP_Error
 {
     public function get_error_message(): string {}
@@ -37,6 +43,22 @@ function restore_current_blog(): bool {}
 function wp_insert_post(array $postarr, bool $wp_error = false): int|WP_Error {}
 /** @phpstan-assert-if-true WP_Error $thing */
 function is_wp_error(mixed $thing): bool {}
+function get_queried_object(): object|null {}
+/** @param string|list<string> $post_types */
+function is_singular(string|array $post_types = ''): bool {}
+/**
+ * @param list<string>|string $taxonomy
+ * @param array<string, mixed> $args
+ * @return array<int, mixed>|WP_Error
+ */
+function wp_get_post_terms(int $post_id = 0, string|array $taxonomy = 'post_tag', array $args = []): array|WP_Error {}
+/** @return list<string> */
+function get_object_taxonomies(string|object $object, string $output = 'names'): array {}
+function has_filter(string $hook_name, callable|false $callback = false): bool|int {}
+function apply_filters(string $hook_name, mixed $value, mixed ...$args): mixed {}
+function get_locale(): string {}
+/** Polylang. */
+function pll_current_language(string $field = 'slug'): string|false {}
 function is_admin(): bool {}
 function is_feed(): bool {}
 function get_queried_object_id(): int {}

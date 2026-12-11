@@ -87,5 +87,18 @@
     "Priority": "Prioridade",
     "When several modal popups want to open on the same page, the highest priority opens first; the others wait their turn. Equal priorities keep their order.": "Quando vários pop-ups modais querem abrir na mesma página, o de maior prioridade abre primeiro; os outros esperam a vez. Prioridades iguais mantêm a ordem.",
     "Skip if another modal popup already opened on this page": "Pular se outro pop-up modal já abriu nesta página",
-    "Tick it on every popup to show at most one modal popup per page view. Popups opened by a click always open.": "Marque em todos os pop-ups para mostrar no máximo um pop-up modal por visualização de página. Pop-ups abertos por clique sempre abrem."
+    "Tick it on every popup to show at most one modal popup per page view. Popups opened by a click always open.": "Marque em todos os pop-ups para mostrar no máximo um pop-up modal por visualização de página. Pop-ups abertos por clique sempre abrem.",
+    "Show on content types": "Mostrar nos tipos de conteúdo",
+    "Optional. <code>article</code>, <code>category</code>, <code>featured</code> (Joomla content views) or another component without <code>com_</code>, e.g. <code>contact</code>. Comma-separated.": "Opcional. <code>article</code>, <code>category</code>, <code>featured</code> (visões de conteúdo do Joomla) ou outro componente sem <code>com_</code>, ex.: <code>contact</code>. Separados por vírgula.",
+    "Optional. Post types, e.g. <code>post</code>, <code>page</code>, <code>product</code>, on their single pages. Comma-separated.": "Opcional. Tipos de post, ex.: <code>post</code>, <code>page</code>, <code>product</code>, nas páginas individuais. Separados por vírgula.",
+    "Hide on content types": "Ocultar nos tipos de conteúdo",
+    "Optional. Wins over \"Show on content types\".": "Opcional. Vence \"Mostrar nos tipos de conteúdo\".",
+    "Show for categories and tags": "Mostrar para categorias e tags",
+    "Optional. Category or tag aliases or ids of the article, or the category page itself. Comma-separated.": "Opcional. Aliases ou ids das categorias ou tags do artigo, ou a própria página da categoria. Separados por vírgula.",
+    "Optional. Category, tag or any taxonomy term slugs of the post, or the term archive itself. Comma-separated.": "Opcional. Slugs de categorias, tags ou qualquer termo de taxonomia do post, ou o próprio arquivo do termo. Separados por vírgula.",
+    "Hide for categories and tags": "Ocultar para categorias e tags",
+    "Optional. Wins over \"Show for categories and tags\".": "Opcional. Vence \"Mostrar para categorias e tags\".",
+    "Languages": "Idiomas",
+    "Optional. Show only in these site languages: <code>pt</code> matches every Portuguese, <code>pt-BR</code> only Brazilian.": "Opcional. Mostrar só nestes idiomas do site: <code>pt</code> vale para todo português, <code>pt-BR</code> só para o brasileiro.",
+    "Optional. Show only in these languages (Polylang, WPML or the site language): <code>pt</code> matches every Portuguese, <code>pt_BR</code> only Brazilian.": "Opcional. Mostrar só nestes idiomas (Polylang, WPML ou o idioma do site): <code>pt</code> vale para todo português, <code>pt_BR</code> só para o brasileiro."
 }

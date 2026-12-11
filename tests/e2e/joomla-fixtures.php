@@ -62,6 +62,16 @@ $scenarios = [
         $popup(['title' => 'High', 'trigger' => 'load', 'popup_key' => 'prio-high', 'priority' => 10] + $always, [$headline('E2E-HIGH')]),
         $popup(['title' => 'Skipped', 'trigger' => 'load', 'popup_key' => 'prio-skip', 'priority' => 5, 'skip_if_shown' => true] + $always, [$headline('E2E-SKIPPED')]),
     ],
+    // Content rules (0.2): an article in "Uncategorised" (alias uncategorised, id 2), site in en-GB.
+    'content' => [$host, ...[
+        $popup(['title' => 'CT type yes', 'trigger' => 'click', 'popup_key' => 'ct-type-yes', 'types_show' => 'article, product'], [$headline('CT')]),
+        $popup(['title' => 'CT type no', 'trigger' => 'click', 'popup_key' => 'ct-type-no', 'types_show' => 'popups-e2e-none'], [$headline('CT')]),
+        $popup(['title' => 'CT type hide', 'trigger' => 'click', 'popup_key' => 'ct-type-hide', 'types_hide' => 'article'], [$headline('CT')]),
+        $popup(['title' => 'CT term yes', 'trigger' => 'click', 'popup_key' => 'ct-term-yes', 'terms_show' => 'other, uncategorised'], [$headline('CT')]),
+        $popup(['title' => 'CT term hide', 'trigger' => 'click', 'popup_key' => 'ct-term-hide', 'terms_hide' => 'uncategorised'], [$headline('CT')]),
+        $popup(['title' => 'CT lang yes', 'trigger' => 'click', 'popup_key' => 'ct-lang-yes', 'languages' => 'en'], [$headline('CT')]),
+        $popup(['title' => 'CT lang no', 'trigger' => 'click', 'popup_key' => 'ct-lang-no', 'languages' => 'pt, zz'], [$headline('CT')]),
+    ]],
     'queue' => [$host,
         $popup(['title' => 'First', 'trigger' => 'load', 'popup_key' => 'first'] + $always, [
             $headline('E2E-FIRST'),
@@ -129,6 +139,9 @@ $siteWide = $layout([
     $popup(['title' => 'Site expired', 'popup_key' => 'site-expired', 'end' => '2020-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-EXPIRED')]),
     $popup(['title' => 'Site future', 'popup_key' => 'site-future', 'start' => '2099-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-FUTURE')]),
     $popup(['title' => 'Site hidden', 'popup_key' => 'site-hidden', 'hide_on' => '*/popups-e2e-site-b*'] + $only('popups-e2e-site-'), [$headline('E2E-SITE-HIDDEN')]),
+    // Content rules evaluated for the page being viewed, not for the Site-wide article.
+    $popup(['title' => 'Site type', 'trigger' => 'click', 'popup_key' => 'site-type', 'types_show' => 'article'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-TYPE')]),
+    $popup(['title' => 'Site type no', 'trigger' => 'click', 'popup_key' => 'site-type-no', 'types_show' => 'category'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-TYPE-NO')]),
 ]);
 
 $delete = $db->prepare("DELETE FROM {$p}content WHERE alias = ?");

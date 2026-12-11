@@ -91,9 +91,10 @@ revoke the token and `wp plugin uninstall static-export-connector`.
 
 ## Coverage and gaps
 
-Covered (76 checks on WordPress, 78 on Joomla): inert template, delay/click/load triggers, `#key` and `data-popups-open`
+Covered (84 checks on WordPress, 86 on Joomla): inert template, delay/click/load triggers, `#key` and `data-popups-open`
 openers, modal vs bar, focus in / focus return / bar keeps focus, Esc, close button, backdrop,
-session cap, conversion, one-modal queue, priority and "skip if another opened", popup-in-popup removed, zero assets without popups,
+session cap, conversion, one-modal queue, priority and "skip if another opened", content rules
+(type, category, language; also for site-wide popups), popup-in-popup removed, zero assets without popups,
 versioned assets, waiting for the consent banner (fake with consent.js's contract), site-wide
 popups (URL show/hide, past end date, mobile-only, future start, non-popup elements ignored),
 M3: exit intent (top edge, not in the first 2 s, not through a side), element visible, inactivity
