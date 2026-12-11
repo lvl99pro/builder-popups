@@ -95,8 +95,18 @@ function popupsLocales(): array
     return array_map(static fn(string $f): string => basename($f, '.json'), glob(I18n::directory() . '/*.json') ?: []);
 }
 
-it('ships at least Brazilian Portuguese', function () {
-    expect(popupsLocales())->toContain('pt_BR');
+it('ships Brazilian Portuguese, German, Spanish and French', function () {
+    expect(popupsLocales())->toContain('pt_BR', 'de_DE', 'es_ES', 'fr_FR');
+});
+
+it('ships the Joomla language files with the same keys as en-GB', function () {
+    $dir = dirname(__DIR__, 2) . '/build/joomla/language';
+    foreach (['plg_system_popups.ini', 'plg_system_popups.sys.ini'] as $file) {
+        $reference = array_keys(parse_ini_file("{$dir}/en-GB/{$file}") ?: []);
+        foreach (['pt-BR', 'de-DE', 'es-ES', 'fr-FR'] as $tag) {
+            expect(array_keys(parse_ini_file("{$dir}/{$tag}/{$file}") ?: []))->toBe($reference);
+        }
+    }
 });
 
 it('translates every string the plugin shows', function (string $locale) {
@@ -127,7 +137,10 @@ it('keeps placeholders and markup in every translation', function (string $local
 it('translates with parameters and falls back to English', function () {
     expect(I18n::t('Popup: %label%', ['%label%' => 'Offer'], 'pt_BR'))->toBe('Pop-up: Offer')
         ->and(I18n::t('Close', [], 'pt_BR'))->toBe('Fechar')
-        ->and(I18n::t('Close', [], 'de_DE'))->toBe('Close')
+        ->and(I18n::t('Close', [], 'de_DE'))->toBe('Schließen')
+        ->and(I18n::t('Close', [], 'es_ES'))->toBe('Cerrar')
+        ->and(I18n::t('Close', [], 'fr_FR'))->toBe('Fermer')
+        ->and(I18n::t('Close', [], 'it_IT'))->toBe('Close')
         ->and(I18n::t('Not translated', [], 'pt_BR'))->toBe('Not translated');
 });
 

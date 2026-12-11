@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Translations:** German, Spanish and French, for the builder's labels, the site's strings and
+  the admin pages, plus the Joomla plugin name and options (`de-DE`, `es-ES`, `fr-FR`). Terms
+  follow YOOtheme Pro's own translations.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added
