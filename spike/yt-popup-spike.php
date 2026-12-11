@@ -5,7 +5,7 @@
  *              in the customizer and as a native <dialog> on the site.
  * Version: 0.0.1-spike
  * Requires PHP: 8.1
- * License: GPL-2.0-or-later
+ * License: MIT
  */
 
 declare(strict_types=1);

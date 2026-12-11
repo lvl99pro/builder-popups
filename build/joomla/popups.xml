@@ -4,7 +4,7 @@
     <version>{{VERSION}}</version>
     <description>Popups whose content is a YOOtheme Pro builder layout, shown in a native dialog with triggers and frequency caps.</description>
     <creationDate>{{DATE}}</creationDate>
-    <license>GPL-2.0-or-later</license>
+    <license>MIT</license>
     <files>
         <filename plugin="popups">popups.php</filename>
         <folder>modules</folder>
