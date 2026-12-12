@@ -9,7 +9,15 @@ it('extracts builder JSON from stored content', function () {
     expect(SiteLayout::jsonFromContent('<!-- {"type":"layout","children":[]} -->'))->toBe('{"type":"layout","children":[]}')
         ->and(SiteLayout::jsonFromContent("\n<!--{\"type\":\"layout\"}-->\n<p>fallback</p>"))->toBe('{"type":"layout"}')
         ->and(SiteLayout::jsonFromContent('<p>Classic content</p>'))->toBeNull()
+        ->and(SiteLayout::jsonFromContent('<p>Classic <!-- note --> content</p>'))->toBeNull()
         ->and(SiteLayout::jsonFromContent(''))->toBeNull();
+});
+
+it('extracts builder JSON saved by the WordPress builder after the rendered HTML', function () {
+    // PageController in YOOtheme Pro 5.0.x: "{$introtext}\n<!--more-->\n<!-- {$fulltext} -->".
+    $saved = "<h2>Welcome</h2>\n<div><p>Text</p></div>\n\n<!--more-->\n<!-- {\"type\":\"layout\",\"children\":[]} -->";
+
+    expect(SiteLayout::jsonFromContent($saved))->toBe('{"type":"layout","children":[]}');
 });
 
 it('collects top-level popups in document order and ignores other elements', function () {

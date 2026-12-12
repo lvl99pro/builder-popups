@@ -252,9 +252,11 @@ $pages['siteB'] = $upsert('popups-e2e-site-b', 'Popups e2e Site B', $page([$host
 $site = (new Popups\WordPress\SitePage())->ensure();
 $only = static fn(string $slug): array => ['show_on' => "/{$slug}*", 'trigger' => 'load', 'frequency' => 'always'];
 
+// Stored the way YOOtheme's WordPress builder saves a page: rendered HTML, `<!--more-->`, then the
+// layout comment (PageController). A layout comment alone hid a bug fixed in 0.4.1.
 wp_update_post([
     'ID' => $site->ID,
-    'post_content' => wp_slash($page([
+    'post_content' => wp_slash("<h2>Rendered by the builder</h2>\n\n<!--more-->\n" . $page([
         $headline('Ignored: not a popup'),
         $popup(['title' => 'Site promo', 'popup_key' => 'site-a'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-A')]),
         $popup(['title' => 'Site mobile only', 'popup_key' => 'site-mobile', 'device_desktop' => false, 'device_tablet' => false] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-MOBILE')]),

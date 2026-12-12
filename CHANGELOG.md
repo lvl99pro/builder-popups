@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **WordPress: site-wide popups saved in the builder never appeared on the site.** When YOOtheme's
+  builder saves a page it stores the rendered HTML before the layout, and the plugin only looked
+  for the layout at the very start. Popups whose layout was saved by the builder now render again;
+  nothing has to be re-saved. Joomla was not affected.
+
 ## [0.4.0] - 2026-12-11
 
 ### Added
