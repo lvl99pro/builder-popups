@@ -101,7 +101,9 @@ To build from source instead: `bin/build.sh all <version>` writes both zips to `
 - Inside a popup: `[data-popups-close]` closes it, `[data-popups-convert]` records a conversion.
 - Anywhere on the page: a link to `#<key>` (also `/this-page#<key>` or the page's full URL) or
   `[data-popups-open="<key>"]` opens it; `/page#<key>` opens it when that page loads. The key is
-  `popups-<slug>` when "Popup key" is set in the Advanced tab, otherwise a hash of label + settings.
+  `popups-<slug>` of "Popup key" (Advanced tab) or, when that is empty, of the popup's name
+  ("We are hiring" → `popups-we-are-hiring`). Editing settings or content keeps it; the customizer
+  card warns when two popups on a page share one.
 - Events carry `detail.key`, plus `detail.test` for a popup in an A/B test. In Google-safe mode
   the dialog gets the class `popups-dialog--safe`.
 - Browser storage (functional): `popups:ab:<test>` (the visitor's A/B number, local with consent,

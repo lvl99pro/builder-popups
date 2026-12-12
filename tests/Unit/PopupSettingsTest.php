@@ -17,7 +17,7 @@ it('applies safe defaults to empty props', function () {
         ->and($s->frequency)->toBe('session')
         ->and($s->closeButton)->toBeTrue()
         ->and($s->backdropClose)->toBeTrue()
-        ->and($s->key)->toMatch('/^popups-[0-9a-f]{12}$/');
+        ->and($s->key)->toBe('popups-popup');
 });
 
 it('rejects unknown option values and clamps numbers', function () {
@@ -59,16 +59,21 @@ it('keeps the key stable when only the content changes', function () {
     expect($a->key)->toBe($b->key);
 });
 
-it('changes the key when behaviour or label changes', function () {
+it('derives the key from the name, not from the settings', function () {
     $base = PopupSettings::fromProps(['title' => 'Newsletter']);
 
-    expect(PopupSettings::fromProps(['title' => 'Offer'])->key)->not->toBe($base->key)
-        ->and(PopupSettings::fromProps(['title' => 'Newsletter', 'delay' => 9])->key)->not->toBe($base->key);
+    expect($base->key)->toBe('popups-newsletter')
+        ->and(PopupSettings::fromProps(['title' => 'Offer'])->key)->not->toBe($base->key)
+        ->and(PopupSettings::fromProps(['title' => 'Newsletter', 'delay' => 9, 'trigger' => 'scroll', 'layout' => 'bar-bottom'])->key)->toBe($base->key)
+        ->and(PopupSettings::fromProps(['title' => 'We are hiring!'])->key)->toBe('popups-we-are-hiring')
+        ->and(PopupSettings::fromProps(['title' => 'Promoção de Verão'])->key)->toBe('popups-promocao-de-verao')
+        ->and(PopupSettings::fromProps(['title' => str_repeat('Long name ', 10)])->key)->toHaveLength(strlen('popups-') + 40)
+        ->and(PopupSettings::fromProps(['title' => '日本語'])->key)->toMatch('/^popups-[0-9a-f]{12}$/');
 });
 
 it('slugs a custom popup key', function () {
     expect(PopupSettings::fromProps(['popup_key' => ' Black Friday 2026! '])->key)->toBe('popups-black-friday-2026')
-        ->and(PopupSettings::fromProps(['popup_key' => '!!!'])->key)->toMatch('/^popups-[0-9a-f]{12}$/');
+        ->and(PopupSettings::fromProps(['popup_key' => '!!!', 'title' => 'Offer'])->key)->toBe('popups-offer');
 });
 
 it('exposes only behaviour in the browser config', function () {

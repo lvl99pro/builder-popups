@@ -337,7 +337,7 @@ return [
         ],
         'popup_key' => [
             'label' => 'Popup key',
-            'description' => 'Optional. Names the popup for links and for its frequency counters. Any link to <code>#key</code> opens the popup: a button, an image or a menu item; <code>/page#key</code> opens it on that page. Change it to show the popup again to visitors who already saw it.',
+            'description' => 'Optional. Names the popup for links and for its frequency counters; empty uses the popup\'s name. Any link to <code>#key</code> opens the popup: a button, an image or a menu item; <code>/page#key</code> opens it on that page. Change it to show the popup again to visitors who already saw it.',
         ],
         'status' => '${builder.status}',
         'id' => '${builder.id}',

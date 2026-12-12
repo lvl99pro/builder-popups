@@ -10,6 +10,16 @@ All notable changes to this project are documented here. Versions follow [Semant
   builder saves a page it stores the rendered HTML before the layout, and the plugin only looked
   for the layout at the very start. Popups whose layout was saved by the builder now render again;
   nothing has to be re-saved. Joomla was not affected.
+- **A popup's link no longer changes while you edit it.** Without a "Popup key", the
+  `#popups-…` link was a hash of the popup's name and settings: it changed with every edit, every
+  new popup started with the same one and a duplicated popup kept its original's. It now comes
+  from the popup's name (`#popups-we-are-hiring`), so it is readable, shown at once and kept while
+  the settings change; the customizer card warns when two popups on a page share a link.
+  **Upgrading:** popups without a key get their new link once (update buttons that used the old
+  `#popups-<hash>`), and visitors who already saw them see them once more. Editing a popup's
+  settings no longer shows it again to those visitors: change its name or key for that.
+- **Customizer: "Preview" works for a popup added after the preview loaded.** It did nothing until
+  the customizer was reloaded when the page had no popup before.
 
 ## [0.4.0] - 2026-12-11
 
