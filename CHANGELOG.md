@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.1] - 2026-12-12
 
 ### Fixed
 
@@ -137,6 +137,7 @@ First release, for WordPress and Joomla.
 
 Tested with YOOtheme Pro 5.0.56 on WordPress 7.1 and Joomla 6.2, PHP 8.4.
 
+[0.4.1]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.4.1
 [0.4.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.4.0
 [0.3.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.3.0
 [0.2.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.2.0
