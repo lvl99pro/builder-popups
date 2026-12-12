@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-12
+
+### Fixed
+
+- **WordPress: site-wide popups saved in the builder never appeared on the site.** When YOOtheme's
+  builder saves a page it stores the rendered HTML before the layout, and the plugin only looked
+  for the layout at the very start. Popups whose layout was saved by the builder now render again;
+  nothing has to be re-saved. Joomla was not affected.
+- **A popup's link no longer changes while you edit it.** Without a "Popup key", the
+  `#popups-…` link was a hash of the popup's name and settings: it changed with every edit, every
+  new popup started with the same one and a duplicated popup kept its original's. It now comes
+  from the popup's name (`#popups-we-are-hiring`), so it is readable, shown at once and kept while
+  the settings change; the customizer card warns when two popups on a page share a link.
+  **Upgrading:** popups without a key get their new link once (update buttons that used the old
+  `#popups-<hash>`), and visitors who already saw them see them once more. Editing a popup's
+  settings no longer shows it again to those visitors: change its name or key for that.
+- **Customizer: "Preview" works for a popup added after the preview loaded.** It did nothing until
+  the customizer was reloaded when the page had no popup before.
+
 ## [0.4.0] - 2026-12-11
 
 ### Added
@@ -118,6 +137,7 @@ First release, for WordPress and Joomla.
 
 Tested with YOOtheme Pro 5.0.56 on WordPress 7.1 and Joomla 6.2, PHP 8.4.
 
+[0.4.1]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.4.1
 [0.4.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.4.0
 [0.3.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.3.0
 [0.2.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.2.0

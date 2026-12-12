@@ -385,16 +385,34 @@ function start() {
   };
 
   const popups = [];
-  for (const script of document.querySelectorAll('script[data-popups-config]')) {
-    let cfg;
-    try {
-      cfg = JSON.parse(script.textContent);
-    } catch {
-      continue;
+  const byKey = new Map();
+  // Reads the popups on the page. Called again when a manual opener names a popup that is not
+  // known, or whose template was replaced: the customizer re-renders the preview in place, so a
+  // popup added (or edited) after the page loaded must still open from its "Preview" button.
+  const scan = () => {
+    for (const script of document.querySelectorAll('script[data-popups-config]')) {
+      let cfg;
+      try {
+        cfg = JSON.parse(script.textContent);
+      } catch {
+        continue;
+      }
+      const template = document.querySelector(`template[data-popups="${CSS.escape(cfg.key)}"]`);
+      if (!template) continue;
+      const known = byKey.get(cfg.key);
+      if (!known) {
+        const popup = { cfg, template, dialog: null, opener: null };
+        popups.push(popup);
+        byKey.set(cfg.key, popup);
+      } else if (known.template !== template && !known.template.isConnected && !known.dialog?.open) {
+        known.cfg = cfg;
+        known.template = template;
+        known.dialog?.remove();
+        known.dialog = null;
+      }
     }
-    const template = document.querySelector(`template[data-popups="${CSS.escape(cfg.key)}"]`);
-    if (template) popups.push({ cfg, template, dialog: null, opener: null });
-  }
+  };
+  scan();
 
   // A/B tests: one variation per visitor and test, sticky (see variantFor).
   const chosen = new Map();
@@ -414,6 +432,8 @@ function start() {
     if (!target) return;
     const link = target.closest('a[href*="#"]');
     const linked = link ? keyFromHref(link.getAttribute('href'), location.href) : null;
+    const wanted = linked ?? target.closest('[data-popups-open]')?.getAttribute('data-popups-open');
+    if (wanted?.startsWith('popups-') && !byKey.get(wanted)?.template.isConnected) scan();
     for (const popup of popups) {
       const { key, trigger, selector } = popup.cfg;
       let opener = linked === key ? link : target.closest(`[data-popups-open="${CSS.escape(key)}"]`);
@@ -657,7 +677,34 @@ function safe(get) {
   }
 }
 
+// Customizer: warn on a popup card whose link another card already uses. The builder re-renders
+// cards one at a time, so this runs on every change of the preview page.
+export function markDuplicateLinks(root) {
+  const seen = new Set();
+  for (const code of root.querySelectorAll('code.popups-preview__link')) {
+    const duplicate = seen.has(code.textContent);
+    seen.add(code.textContent);
+    const row = code.parentElement;
+    const note = row?.nextElementSibling?.classList.contains('popups-preview__duplicate') ? row.nextElementSibling : null;
+    if (duplicate && !note && row) {
+      const warning = document.createElement('div');
+      warning.className = 'uk-alert uk-alert-warning popups-preview__duplicate';
+      warning.textContent = code.dataset.popupsDuplicate ?? '';
+      row.after(warning);
+    } else if (!duplicate && note) {
+      note.remove();
+    }
+  }
+}
+
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
   else start();
+  // Only the customizer preview (a frame) has popup cards.
+  if (window.self !== window.top) {
+    const check = () => markDuplicateLinks(document);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check, { once: true });
+    else check();
+    new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });
+  }
 }

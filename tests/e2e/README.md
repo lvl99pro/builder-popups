@@ -81,6 +81,14 @@ POPUPS_E2E_BASE=http://localhost:8090 POPUPS_E2E_URLS=/tmp/popups-joomla-urls.js
 Joomla's URL rules see paths like `/index.php/component/content/article/popups-e2e-site-a`, so
 the Joomla fixtures use `*/popups-e2e-site-a*` patterns.
 
+The printed URLs assume `sef_ids` on (alias without id) and URL rewriting off. On a site with other
+settings (e.g. a YOOtheme starter: `sef_ids` 0, `sef_rewrite` on), set `sef_ids` to 1 in
+`com_content`'s params for the run and strip the `/index.php` prefix from the URL map: an
+`/<id>-<alias>` path does not match the `*/popups-e2e-site-a*` rules, and the 301 from `/index.php/…`
+drops the `https://` referrer the source check sends. Both fixtures overwrite the site-wide
+page/article, and `cleanup` deletes the Joomla one: back them up first on a site that has its own.
+Result 2026-12-12 (0.4.1-dev, Horizon starters, YOOtheme 5.0.58): WordPress 108/108, Joomla 111/111.
+
 ## Against a static export (Bifrost)
 
 Install the static exporter's WordPress connector (`static-export-connector`, from the separate

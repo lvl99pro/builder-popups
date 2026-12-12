@@ -11,11 +11,13 @@ namespace Popups;
 final class SiteLayout
 {
     /**
-     * Builder JSON stored in a CMS content field as `<!-- {json} -->` (YOOtheme's format).
+     * Builder JSON stored in a CMS content field as `<!-- {json} -->` (YOOtheme's format). The
+     * comment may follow other markup: when the WordPress builder saves, `post_content` is the
+     * rendered HTML, then `<!--more-->`, then the comment. Same pattern as YOOtheme's PostHelper.
      */
     public static function jsonFromContent(string $content): ?string
     {
-        if (!preg_match('/^\s*<!--\s*(\{.*\})\s*-->/s', $content, $match)) {
+        if (!preg_match('/<!--\s*(\{.*\})\s*-->/', $content, $match)) {
             return null;
         }
 

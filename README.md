@@ -3,7 +3,7 @@
 Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
 triggers, frequency caps and accessible defaults. Open source (MIT).
 
-- **Status:** 0.4.0 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.1+.
+- **Status:** 0.4.1 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.1+.
 - **Licence:** MIT (GPL-compatible, so it can be combined with WordPress and Joomla). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
@@ -101,7 +101,9 @@ To build from source instead: `bin/build.sh all <version>` writes both zips to `
 - Inside a popup: `[data-popups-close]` closes it, `[data-popups-convert]` records a conversion.
 - Anywhere on the page: a link to `#<key>` (also `/this-page#<key>` or the page's full URL) or
   `[data-popups-open="<key>"]` opens it; `/page#<key>` opens it when that page loads. The key is
-  `popups-<slug>` when "Popup key" is set in the Advanced tab, otherwise a hash of label + settings.
+  `popups-<slug>` of "Popup key" (Advanced tab) or, when that is empty, of the popup's name
+  ("We are hiring" → `popups-we-are-hiring`). Editing settings or content keeps it; the customizer
+  card warns when two popups on a page share one.
 - Events carry `detail.key`, plus `detail.test` for a popup in an A/B test. In Google-safe mode
   the dialog gets the class `popups-dialog--safe`.
 - Browser storage (functional): `popups:ab:<test>` (the visitor's A/B number, local with consent,

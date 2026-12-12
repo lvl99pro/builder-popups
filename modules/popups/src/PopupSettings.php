@@ -121,7 +121,7 @@ final class PopupSettings
         ];
 
         return new self(
-            key: self::key(self::text($props['popup_key'] ?? ''), $label, $settings),
+            key: self::key(self::text($props['popup_key'] ?? ''), $label),
             label: $label !== '' ? $label : 'Popup',
             layout: $settings['layout'],
             width: self::oneOf($props['width'] ?? null, self::WIDTHS, 'default'),
@@ -286,15 +286,15 @@ final class PopupSettings
     }
 
     /**
-     * Key for the browser's frequency caps.
+     * Key for the browser's frequency caps and for `#key` links.
      *
-     * A user-set key wins (changing it shows the popup again to everyone). Otherwise it is derived
-     * from the label and behaviour, never from the rendered content: dynamic content or an edited
-     * headline must not reset the caps.
-     *
-     * @param array<string, int|string> $settings
+     * A user-set "Popup key" wins. Otherwise it comes from the popup's name, so the link is
+     * readable, shown at once in the customizer, and stays the same while the popup's settings or
+     * content are edited (until 0.4.0 it was a hash of name + settings and changed with every
+     * edit). Changing the name or the key shows the popup again to everyone. A name with no Latin
+     * letters or digits falls back to a hash of the name.
      */
-    private static function key(string $custom, string $label, array $settings): string
+    private static function key(string $custom, string $label): string
     {
         if ($custom !== '') {
             $slug = strtolower((string) preg_replace('/[^A-Za-z0-9_-]+/', '-', $custom));
@@ -305,7 +305,12 @@ final class PopupSettings
             }
         }
 
-        return 'popups-' . substr(hash('sha256', $label . "\0" . serialize($settings)), 0, 12);
+        $name = $label !== '' ? $label : 'Popup';
+        // "Promoção" → "promocao" where iconv can transliterate; otherwise the letter becomes "-".
+        $ascii = function_exists('iconv') ? @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $name) : false;
+        $slug = trim(strtolower((string) preg_replace('/[^A-Za-z0-9_-]+/', '-', is_string($ascii) ? $ascii : $name)), '-');
+
+        return 'popups-' . ($slug !== '' ? substr($slug, 0, 40) : substr(hash('sha256', $name), 0, 12));
     }
 
     /**
